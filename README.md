@@ -30,4 +30,8 @@ Phones are controllers only.
 
 ## Licence
 
-[Apache-2.0](LICENSE)
+Source-available, not open source. Copyright (c) 2026 Md Ferdous Alam.
+
+- **Personal and other noncommercial use:** free, under the
+  [PolyForm Noncommercial License 1.0.0](LICENSE).
+- **Commercial and enterprise use:** needs a [paid licence](COMMERCIAL.md).

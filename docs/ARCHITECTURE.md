@@ -1,6 +1,6 @@
 # Architecture
 
-Status: draft for approval. Items marked **[verify]** are assumptions that a
+Status: approved design. Items marked **[verify]** are assumptions that a
 phase must prove before later work depends on them.
 
 ## Overview
@@ -75,6 +75,9 @@ request, about one frame of buffering.
 H.264 is patent-encumbered. Anyone distributing binaries must check their own
 position. Hardware encoders come from the OS or GPU vendor; the software fallback is
 OpenH264. x264 is excluded because it is GPL.
+
+The same rule applies to every dependency: no GPL or AGPL code, since it would conflict
+with selling commercial licences.
 
 ### Bulk transfer: a second peer connection
 

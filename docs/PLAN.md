@@ -5,7 +5,7 @@ Each phase ends with something that runs on real devices, and stops for approval
 ## Design
 
 - [x] Architecture, protocol, threat model and plan written
-- [ ] Design approved
+- [x] Design approved
 
 ## Phase 0: Spike (macOS)
 
@@ -79,6 +79,7 @@ tampering server is rejected.
 - [ ] Signed installers and automatic updates
 - [ ] App Store and Play Store, or direct installation
 - [ ] Threat model release checklist
+- [ ] Lawyer review of the licence and commercial terms
 - [ ] Server deployment guide
 
 **Needs:** Apple Developer Program membership and a Windows signing certificate.
@@ -92,10 +93,11 @@ tampering server is rejected.
 | Wayland consent does not persist | Test early in Phase 6; document X11 |
 | Three hosts and two mobile systems is a lot | Finish macOS end to end before adding hosts |
 
-## Decisions to approve
+## Approved decisions
 
 1. Electron for the desktop controller instead of Tauri
 2. Host order: macOS, Linux, Windows
 3. Wayland login screen left out of the first release
 4. QR or pasted link for pairing, with no short typed code
-5. Apache-2.0 licence
+5. Free for noncommercial use (PolyForm Noncommercial 1.0.0); paid licence for
+   commercial and enterprise use

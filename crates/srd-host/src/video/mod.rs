@@ -18,7 +18,6 @@ use crate::input::Area;
 pub const START_BITRATE: u32 = 6_000_000;
 pub const MIN_BITRATE: u32 = 400_000;
 pub const MAX_BITRATE: u32 = 20_000_000;
-const FPS: u32 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {

@@ -9,12 +9,13 @@ use openh264::encoder::{
     RateControlMode, UsageType,
 };
 use openh264::formats::{RgbaSliceU8, YUVBuffer};
-use xcap::{FrameReceiver, Monitor, VideoRecorder, VideoRecorderOptions};
+use xcap::{FrameReceiver, Monitor, VideoRecorder};
 
 use super::{Capture, Encoder, Frame, Image, Parts, fit};
 
 const MAX_SIZE: (u32, u32) = (1920, 1200);
 const FPS: u32 = 30;
+const MAX_BITRATE: u32 = 8_000_000;
 
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn open(display: u32) -> Result<Parts, String> {
@@ -23,31 +24,56 @@ pub fn open(display: u32) -> Result<Parts, String> {
         .into_iter()
         .find(|m| m.id().is_ok_and(|id| id == display))
         .ok_or("the display is gone")?;
-    let options = VideoRecorderOptions::default().fps(FPS);
-    let (recorder, frames) = monitor
-        .video_recorder_with_options(options)
-        .map_err(|e| e.to_string())?;
+    let (recorder, frames) = record(&monitor).map_err(|e| e.to_string())?;
     recorder.start().map_err(|e| e.to_string())?;
     let encoder = OpenH264::new(super::START_BITRATE)?;
-    Ok((Box::new(Screen { recorder, frames }), Box::new(encoder)))
+    Ok((
+        Box::new(Screen {
+            recorder,
+            frames,
+            next: Instant::now(),
+        }),
+        Box::new(encoder),
+    ))
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn record(monitor: &Monitor) -> xcap::XCapResult<(VideoRecorder, FrameReceiver)> {
+    monitor.video_recorder_with_options(xcap::VideoRecorderOptions::default().fps(FPS))
+}
+
+/// The library has no frame rate limit here, so `Screen` keeps the pace.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn record(monitor: &Monitor) -> xcap::XCapResult<(VideoRecorder, FrameReceiver)> {
+    monitor.video_recorder()
 }
 
 struct Screen {
     recorder: VideoRecorder,
     frames: FrameReceiver,
+    /// When the next frame is due.
+    next: Instant,
 }
 
 impl Capture for Screen {
     fn next(&mut self, timeout: Duration) -> Result<Option<Frame>, String> {
+        std::thread::sleep(self.next.saturating_duration_since(Instant::now()));
         match self.frames.recv_timeout(timeout) {
-            Ok(f) => Ok(Some(Frame {
-                image: Image::Rgba {
-                    width: f.width,
-                    height: f.height,
-                    data: f.raw,
-                },
-                captured: Instant::now(),
-            })),
+            Ok(mut f) => {
+                // Frames that waited here are old. Only the newest is worth sending.
+                while let Ok(newer) = self.frames.try_recv() {
+                    f = newer;
+                }
+                self.next = Instant::now() + Duration::from_secs(1) / (FPS + 3);
+                Ok(Some(Frame {
+                    image: Image::Rgba {
+                        width: f.width,
+                        height: f.height,
+                        data: f.raw,
+                    },
+                    captured: Instant::now(),
+                }))
+            }
             Err(RecvTimeoutError::Timeout) => Ok(None),
             Err(RecvTimeoutError::Disconnected) => Err("screen capture ended".into()),
         }
@@ -62,22 +88,28 @@ impl Drop for Screen {
 
 pub struct OpenH264 {
     codec: Codec,
+    bps: u32,
     size: Option<(u32, u32)>,
 }
 
 impl OpenH264 {
     pub fn new(bps: u32) -> Result<Self, String> {
+        let bps = bps.min(MAX_BITRATE);
         // Patent note: this builds OpenH264 from source. See docs/ARCHITECTURE.md.
         let config = EncoderConfig::new()
             .usage_type(UsageType::ScreenContentRealTime)
             .rate_control_mode(RateControlMode::Bitrate)
-            .bitrate(BitRate::from_bps(bps.min(8_000_000)))
+            .bitrate(BitRate::from_bps(bps))
             .max_frame_rate(FrameRate::from_hz(FPS as f32))
             .intra_frame_period(IntraFramePeriod::auto())
             .skip_frames(true);
         let codec = Codec::with_api_config(OpenH264API::from_source(), config)
             .map_err(|e| e.to_string())?;
-        Ok(Self { codec, size: None })
+        Ok(Self {
+            codec,
+            bps,
+            size: None,
+        })
     }
 }
 
@@ -115,8 +147,10 @@ impl Encoder for OpenH264 {
     }
 
     fn set_bitrate(&mut self, bps: u32) -> Result<(), String> {
-        // The new encoder starts with a keyframe.
-        *self = Self::new(bps)?;
+        // The new encoder starts with a keyframe, so avoid pointless changes.
+        if bps.min(MAX_BITRATE) != self.bps {
+            *self = Self::new(bps)?;
+        }
         Ok(())
     }
 }
@@ -136,7 +170,7 @@ fn shrink(data: &[u8], from: (u32, u32), to: (u32, u32)) -> Vec<u8> {
             let mut sum = [0u32; 3];
             for row in rows.clone() {
                 let start = (row * from.0 as usize + column.start) * 4;
-                for pixel in data[start..start + column.len() * 4].chunks_exact(4) {
+                for pixel in data[start..start + column.len() * 4].as_chunks::<4>().0 {
                     for (total, value) in sum.iter_mut().zip(pixel) {
                         *total += u32::from(*value);
                     }

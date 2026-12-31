@@ -11,9 +11,11 @@ use screencapturekit::prelude::*;
 use videotoolbox::compression::{CompressionSession, FrameProperties, HardwareAcceleration};
 use videotoolbox::{Codec, ProfileLevel};
 
-use super::{Capture, Encoder, FPS, Frame, Image, Parts, START_BITRATE, fit};
+use super::{Capture, Encoder, Frame, Image, Parts, START_BITRATE, fit};
 
 const MAX_SIZE: (u32, u32) = (2560, 1600);
+
+const FPS: u32 = 60;
 
 pub fn open(display: u32) -> Result<Parts, String> {
     let screen = open_screen(display).map_err(|e| {

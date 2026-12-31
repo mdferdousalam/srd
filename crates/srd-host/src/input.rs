@@ -196,6 +196,13 @@ impl Input {
         Self(tx)
     }
 
+    /// For test mode: writes input to the log and never touches this computer.
+    pub fn log_only(area: Area) -> Self {
+        let (tx, rx) = channel();
+        thread::spawn(move || run(Injector::new(LogSink, area), &rx));
+        Self(tx)
+    }
+
     pub fn event(&self, e: InputEvent) {
         let _ = self.0.send(Command::Event(e));
     }
@@ -206,6 +213,35 @@ impl Input {
 
     pub fn set_area(&self, area: Area) {
         let _ = self.0.send(Command::Area(area));
+    }
+}
+
+struct LogSink;
+
+impl Sink for LogSink {
+    fn key(&mut self, code: u16, down: bool) -> Result<(), String> {
+        tracing::info!("test input: key {code} {down}");
+        Ok(())
+    }
+
+    fn text(&mut self, text: &str) -> Result<(), String> {
+        tracing::info!("test input: text {text:?}");
+        Ok(())
+    }
+
+    fn button(&mut self, button: Button, down: bool) -> Result<(), String> {
+        tracing::info!("test input: button {button:?} {down}");
+        Ok(())
+    }
+
+    fn move_to(&mut self, x: i32, y: i32) -> Result<(), String> {
+        tracing::info!("test input: move {x} {y}");
+        Ok(())
+    }
+
+    fn scroll(&mut self, dx: i32, dy: i32) -> Result<(), String> {
+        tracing::info!("test input: scroll {dx} {dy}");
+        Ok(())
     }
 }
 

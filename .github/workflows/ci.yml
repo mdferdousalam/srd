@@ -34,6 +34,35 @@ jobs:
         run: |
           git add --intent-to-add packages/protocol/generated
           git diff --exit-code packages/protocol/generated
+  apps:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install screen, input and clipboard libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libclang-dev libpipewire-0.3-dev \
+            libdbus-1-dev libxcb1-dev libxrandr-dev libwayland-dev libegl-dev libgbm-dev libxkbcommon-dev
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: cargo build --locked -p srd-server -p srd-host
+      - run: pnpm test
+      - run: node apps/desktop/node_modules/electron/install.js
+      - name: Test the real app against a real host
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter @srd/desktop test:e2e
+
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 30

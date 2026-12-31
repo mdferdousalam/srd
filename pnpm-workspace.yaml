@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+  - apps/*
+# Packages that may run a script when installed.
+allowBuilds:
+  electron: true
+  electron-winstaller: false

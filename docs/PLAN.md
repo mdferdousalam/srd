@@ -28,7 +28,7 @@ and a changed plan.
 - [ ] Server deployed on a real VPS
 - [x] Host program: device keys, local control, command line
 - [x] Pairing, signed sessions, permissions, revocation
-- [ ] Desktop controller, view-only
+- [x] Desktop controller
 - [ ] Permission onboarding, session indicator, disconnect button
 
 **Done when:** two machines on different networks connect, and tests prove that a

@@ -502,15 +502,19 @@ impl Running {
             self.pipeline = Some(Pipeline::start(self.options.source, display, tx));
         }
 
-        if !allowed.control || !real {
+        if !allowed.control {
             self.input = None;
         } else if self.input.is_none()
             && let Some(area) = self.area()
         {
             let outbox = self.outbox.clone();
-            self.input = Some(Input::start(area, move |reason| {
-                let _ = outbox.blocking_send(FromHost::InputBlocked { reason });
-            }));
+            self.input = Some(if real {
+                Input::start(area, move |reason| {
+                    let _ = outbox.blocking_send(FromHost::InputBlocked { reason });
+                })
+            } else {
+                Input::log_only(area)
+            });
         }
 
         if !allowed.clipboard || !real {

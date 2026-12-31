@@ -1,0 +1,24 @@
+// Message types, generated from crates/srd-proto by its tests.
+export type { Action } from "./generated/Action";
+export type { Answer } from "./generated/Answer";
+export type { Button } from "./generated/Button";
+export type { Clipboard } from "./generated/Clipboard";
+export type { Display } from "./generated/Display";
+export type { EndReason } from "./generated/EndReason";
+export type { ErrorCode } from "./generated/ErrorCode";
+export type { FromHost } from "./generated/FromHost";
+export type { FromServer } from "./generated/FromServer";
+export type { IceServer } from "./generated/IceServer";
+export type { InputEvent } from "./generated/InputEvent";
+export type { Offer } from "./generated/Offer";
+export type { PairAccept } from "./generated/PairAccept";
+export type { PairRequest } from "./generated/PairRequest";
+export type { Permissions } from "./generated/Permissions";
+export type { PointerMove } from "./generated/PointerMove";
+export type { PowerOp } from "./generated/PowerOp";
+export type { Process } from "./generated/Process";
+export type { Reply } from "./generated/Reply";
+export type { Signal } from "./generated/Signal";
+export type { Stats } from "./generated/Stats";
+export type { ToHost } from "./generated/ToHost";
+export type { ToServer } from "./generated/ToServer";

@@ -36,6 +36,13 @@ jobs:
       - run: pnpm --filter @srd/desktop package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Install the package and start the host program
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./apps/desktop/dist/SRD-*.deb
+          test -x /opt/SRD/srd
+          SRD_HOME=$(mktemp -d) /opt/SRD/resources/srd-host status 2>&1 | tee status.txt || true
+          grep -q "SRD is not running" status.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: desktop-${{ runner.os }}

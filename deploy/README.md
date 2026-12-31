@@ -19,6 +19,13 @@ You need a Linux server with a public IP address, Docker, and a domain pointing 
 
 Later devices register through the QR code shown on a paired computer.
 
+**Lost or stolen device:** remove it on each computer that it was paired with, then here:
+
+```sh
+docker compose exec server srd-server devices
+docker compose exec server srd-server remove ID
+```
+
 **Bandwidth:** when two devices cannot connect directly, video passes through this
 server in both directions. Allow about 10 Mbit/s each way per relayed session.
 

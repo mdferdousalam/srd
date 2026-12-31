@@ -49,7 +49,8 @@ export function Add({ client, link: initial = "", onDone }: Props) {
     return (
       <View style={[styles.page, { flex: 1, justifyContent: "center" }]}>
         <Label kind="title">Confirm on your computer</Label>
-        <Label kind="muted">It now asks whether to allow this phone.</Label>
+        <Label kind="muted">It must show this same code:</Label>
+        <Label kind="title">{client.codeFor(link)}</Label>
         <Button title="Cancel" onPress={onDone} />
       </View>
     );
@@ -65,6 +66,7 @@ export function Add({ client, link: initial = "", onDone }: Props) {
             if (scanned.current || !data.startsWith("srd://")) return;
             scanned.current = true;
             setScanning(false);
+            setLink(data);
             void pair(data);
           }}
         />

@@ -21,7 +21,7 @@ use str0m::net::{Protocol, Receive};
 use str0m::rtp::{Extension, ExtensionMap};
 use str0m::{Candidate, Event, IceConnectionState, Input as RtcInput, Output, Rtc};
 use tokio::net::UdpSocket;
-use tokio::sync::mpsc;
+use tokio::sync::{Semaphore, mpsc, watch};
 use tokio::task::AbortHandle;
 use tokio::time::{interval, sleep_until};
 
@@ -36,19 +36,25 @@ const PING_RELEASE: Duration = Duration::from_secs(3);
 /// Without a ping for this long, the session ends.
 const PING_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Writes an event and its details to the local log.
+pub type Audit = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
 pub struct Options {
     pub source: Source,
     pub host_name: String,
-    pub permissions: Permissions,
+    /// Always holds the newest permissions. Closes when the session must end.
+    pub permissions: watch::Receiver<Permissions>,
+    /// Records an event in the local log.
+    pub audit: Audit,
     pub ice_servers: Vec<IceServer>,
     /// Use only this computer's internal address. For tests.
     pub loopback: bool,
 }
 
-pub enum Command {
-    AddCandidate(String),
-    SetPermissions(Permissions),
-}
+/// Management requests that may run at the same time.
+const MAX_REQUESTS: usize = 4;
+/// Changing the display restarts capture, so it cannot be done constantly.
+const DISPLAY_PAUSE: Duration = Duration::from_millis(250);
 
 type AnyError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -84,9 +90,9 @@ impl Session {
         })
     }
 
-    pub async fn run(self, commands: mpsc::Receiver<Command>) -> EndReason {
+    pub async fn run(self, candidates: mpsc::Receiver<String>) -> EndReason {
         let mut run = Running::new(self);
-        let reason = match run.run(commands).await {
+        let reason = match run.run(candidates).await {
             Ok(reason) => reason,
             Err(e) => {
                 tracing::error!("session failed: {e}");
@@ -200,6 +206,8 @@ struct Running {
     released: bool,
     video: Option<Mid>,
     display: Option<u32>,
+    shown_at: Instant,
+    requests: Arc<Semaphore>,
     pipeline: Option<Pipeline>,
     frames: mpsc::Receiver<Encoded>,
     input: Option<Input>,
@@ -225,6 +233,8 @@ impl Running {
             released: true,
             video: None,
             display: None,
+            shown_at: now,
+            requests: Arc::new(Semaphore::new(MAX_REQUESTS)),
             pipeline: None,
             frames: mpsc::channel(1).1,
             input: None,
@@ -234,7 +244,8 @@ impl Running {
         }
     }
 
-    async fn run(&mut self, mut commands: mpsc::Receiver<Command>) -> Result<EndReason, AnyError> {
+    async fn run(&mut self, mut candidates: mpsc::Receiver<String>) -> Result<EndReason, AnyError> {
+        let mut watching_permissions = self.options.permissions.clone();
         let mut tick = interval(Duration::from_millis(500));
         loop {
             // str0m must be drained after every change, before the next one.
@@ -260,16 +271,20 @@ impl Running {
             }
             let watching = self.pipeline.is_some();
             tokio::select! {
-                command = commands.recv() => match command {
-                    None => return Ok(EndReason::Closed),
-                    Some(Command::AddCandidate(c)) => {
-                        // Browsers send local names we cannot resolve; those are skipped.
-                        if let Ok(c) = Candidate::from_sdp_string(&c) {
-                            self.rtc.add_remote_candidate(c);
-                        }
+                changed = watching_permissions.changed() => {
+                    if changed.is_err() {
+                        return Ok(EndReason::Closed);
                     }
-                    Some(Command::SetPermissions(p)) => self.set_permissions(p)?,
-                },
+                    if self.greeted {
+                        self.greet()?;
+                    }
+                }
+                Some(c) = candidates.recv() => {
+                    // Browsers send local names we cannot resolve; those are skipped.
+                    if let Ok(c) = Candidate::from_sdp_string(&c) {
+                        self.rtc.add_remote_candidate(c);
+                    }
+                }
                 Some(p) = self.sockets.packets.recv() => {
                     if let Ok(contents) = p.data.as_slice().try_into() {
                         let (source, destination) = (p.from, p.to);
@@ -411,7 +426,7 @@ impl Running {
         if !self.greeted {
             return Ok(None);
         }
-        let allowed = self.options.permissions;
+        let allowed = self.allowed();
         match label {
             channel::INPUT if allowed.control => {
                 if let (Some(i), Ok(e)) = (&self.input, serde_json::from_slice(&data.data)) {
@@ -467,7 +482,7 @@ impl Running {
     }
 
     fn greet(&mut self) -> Result<(), AnyError> {
-        let permissions = self.options.permissions;
+        let permissions = self.allowed();
         let all = if permissions.view {
             displays(self.options.source)
         } else {
@@ -489,7 +504,7 @@ impl Running {
 
     /// Starts and stops features to match the current permissions.
     fn start_features(&mut self) {
-        let allowed = self.options.permissions;
+        let allowed = self.allowed();
         let real = self.options.source == Source::Screen;
 
         if !allowed.view || self.video.is_none() {
@@ -533,13 +548,17 @@ impl Running {
     }
 
     fn show(&mut self, display: u32) -> Result<(), AnyError> {
-        if !self.options.permissions.view
+        if !self.allowed().view
             || !displays(self.options.source)
                 .iter()
                 .any(|(d, _)| d.id == display)
         {
             return Ok(());
         }
+        if self.display == Some(display) || self.shown_at.elapsed() < DISPLAY_PAUSE {
+            return Ok(());
+        }
+        self.shown_at = Instant::now();
         self.display = Some(display);
         self.pipeline = None;
         self.start_features();
@@ -550,16 +569,12 @@ impl Running {
         self.send(channel::CONTROL, &FromHost::DisplaySelected { display })
     }
 
-    fn set_permissions(&mut self, permissions: Permissions) -> Result<(), AnyError> {
-        self.options.permissions = permissions;
-        if self.greeted {
-            self.greet()?;
-        }
-        Ok(())
+    fn allowed(&self) -> Permissions {
+        *self.options.permissions.borrow()
     }
 
     fn request(&mut self, id: u32, action: Action) -> Result<(), AnyError> {
-        if !action.permitted(&self.options.permissions) {
+        if !action.permitted(&self.allowed()) {
             let result = Reply::NotAllowed;
             return self.send(channel::CONTROL, &FromHost::Response { id, result });
         }
@@ -569,12 +584,27 @@ impl Running {
             let result = Reply::Failed { message };
             return self.send(channel::CONTROL, &FromHost::Response { id, result });
         }
-        if !harmless {
-            tracing::info!("remote action: {action:?}");
-        }
+        let Ok(slot) = self.requests.clone().try_acquire_owned() else {
+            let message = "too many requests at once".into();
+            let result = Reply::Failed { message };
+            return self.send(channel::CONTROL, &FromHost::Response { id, result });
+        };
         let outbox = self.outbox.clone();
+        let permissions = self.options.permissions.clone();
+        let audit = self.options.audit.clone();
         tokio::task::spawn_blocking(move || {
-            let result = manage::perform(&action);
+            let _slot = slot;
+            // The device may have been removed while this waited.
+            let current = *permissions.borrow();
+            let ended = permissions.has_changed().is_err();
+            let result = if ended || !action.permitted(&current) {
+                Reply::NotAllowed
+            } else {
+                if !harmless {
+                    audit("action", &format!("{action:?}"));
+                }
+                manage::perform(&action)
+            };
             let _ = outbox.blocking_send(FromHost::Response { id, result });
         });
         Ok(())
@@ -616,13 +646,13 @@ impl Running {
 
 /// Watches the clipboard on its own thread, because the systems only allow polling.
 struct ClipboardSync {
-    set: std::sync::mpsc::Sender<String>,
+    set: std::sync::mpsc::SyncSender<String>,
     changed: mpsc::Receiver<String>,
 }
 
 impl ClipboardSync {
     fn start() -> Self {
-        let (set, incoming) = std::sync::mpsc::channel::<String>();
+        let (set, incoming) = std::sync::mpsc::sync_channel::<String>(4);
         let (outgoing, changed) = mpsc::channel(4);
         std::thread::spawn(move || {
             let mut clipboard = match arboard::Clipboard::new() {
@@ -658,7 +688,7 @@ impl ClipboardSync {
     }
 
     fn set(&self, text: String) {
-        let _ = self.set.send(text);
+        let _ = self.set.try_send(text);
     }
 }
 

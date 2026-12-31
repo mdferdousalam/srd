@@ -3,7 +3,7 @@
 
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
-use sha2::Sha256;
+use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use ts_rs::TS;
 
@@ -155,6 +155,14 @@ impl PairAccept {
         );
         check(&want, &self.proof)
     }
+}
+
+/// Six digits that both devices show. If they match, the request came from the
+/// device in the person's hand and not from someone else who saw the link.
+pub fn pairing_code(host: &PublicKey, controller: &PublicKey) -> String {
+    let hash = Sha256::digest(transcript("srd-pair-code-v1", &[&host.0, &controller.0]));
+    let number = u32::from_be_bytes([hash[0], hash[1], hash[2], hash[3]]) % 1_000_000;
+    format!("{:03} {:03}", number / 1000, number % 1000)
 }
 
 fn request_proof(secret: &Secret, host: &PublicKey, controller: &PublicKey, name: &str) -> Proof {

@@ -21,6 +21,7 @@ win:
   target: [nsis]
 linux:
   target: [AppImage, deb]
+  executableName: srd
   category: Network
   maintainer: Md Ferdous Alam <56306765+mdferdousalam@users.noreply.github.com>
 deb:

@@ -7,26 +7,32 @@ use serde::{Deserialize, Serialize};
 use srd_proto::bytes::Nonce;
 use srd_proto::identity::{DeviceId, Identity, Peer};
 use srd_proto::pairing::{
-    LINK_LIFETIME_SECS, PairAccept, PairRequest, PairingLink, Permissions, Secret,
+    LINK_LIFETIME_SECS, PairAccept, PairRequest, PairingLink, Permissions, Secret, pairing_code,
 };
 use srd_proto::server::{EndReason, FromServer, IceServer, Signal, ToServer};
 use srd_proto::session::{Answer, Offer, ReplayGuard};
-use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::net::{Connection, Error, is_loopback};
-use crate::session::{Command, Options, Session};
+use crate::session::{Options, Session};
 use crate::state::{Paired, State};
 use crate::video::Source;
 use crate::{clean_name, unix_now};
 
 const MAX_RETRY: Duration = Duration::from_secs(60);
 const PAIR_ATTEMPTS: u32 = 5;
+const REFUSAL_PAUSE: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum HostEvent {
     /// A controller proved it saw the link. Someone here must now confirm it.
     PairRequested {
+        name: String,
+        code: String,
+    },
+    /// Two devices used the same link, so somebody else has seen it.
+    PairCancelled {
         name: String,
     },
     SessionStarted {
@@ -48,7 +54,8 @@ struct Active {
     id: Nonce,
     device: DeviceId,
     name: String,
-    commands: mpsc::Sender<Command>,
+    candidates: mpsc::Sender<String>,
+    permissions: watch::Sender<Permissions>,
 }
 
 #[derive(Default)]
@@ -60,6 +67,8 @@ struct Shared {
     pairing: Option<Pairing>,
     active: Option<Active>,
     replay: ReplayGuard,
+    /// When a refused offer was last written to the log.
+    refused_at: Option<Instant>,
 }
 
 pub struct Host {
@@ -132,6 +141,10 @@ impl Host {
                 message = server.next() => {
                     let message = message?;
                     if matches!(message, FromServer::Ready { .. }) {
+                        // Repeats what may have been missed while offline.
+                        for device in self.state.removed() {
+                            server.send(&ToServer::Revoke { device }).await?;
+                        }
                         for (device, _) in self.state.paired() {
                             server.send(&ToServer::Allow { device }).await?;
                         }
@@ -188,7 +201,7 @@ impl Host {
                 if let Some(a) = &self.shared().active
                     && (a.id, a.device) == (session_id, from)
                 {
-                    let _ = a.commands.try_send(Command::AddCandidate(candidate));
+                    let _ = a.candidates.try_send(candidate);
                 }
             }
             Signal::End { session_id, .. } => {
@@ -212,6 +225,8 @@ impl Host {
             }
             shared.token_waiter = Some(tx);
             shared.pairing = None;
+            // Nobody may watch the screen while it shows a pairing code.
+            shared.active = None;
         }
         self.to_server(ToServer::CreateEnrolToken);
         let enrol_token = tokio::time::timeout(Duration::from_secs(5), rx)
@@ -234,7 +249,7 @@ impl Host {
     }
 
     fn on_pair_request(&self, from: DeviceId, mut request: PairRequest) {
-        let name = {
+        let (name, code) = {
             let mut shared = self.shared();
             let Some(pairing) = &mut shared.pairing else {
                 return;
@@ -243,25 +258,34 @@ impl Host {
                 shared.pairing = None;
                 return;
             }
-            // The first valid request wins; later ones cannot replace it.
-            if pairing.request.is_some() {
+            let host_key = self.state.key.public_key();
+            if request.public_key.device_id() != from
+                || request.verify(&pairing.secret, &host_key).is_err()
+            {
+                pairing.attempts += 1;
+                self.state.audit("pair_proof_failed", Some(from), "");
                 return;
             }
-            pairing.attempts += 1;
-            if request.public_key.device_id() != from
-                || request
-                    .verify(&pairing.secret, &self.state.key.public_key())
-                    .is_err()
-            {
-                self.state.audit("pair_proof_failed", Some(from), "");
+            if let Some(first) = &pairing.request {
+                if first.public_key == request.public_key {
+                    return;
+                }
+                let first = (first.public_key.device_id(), first.name.clone());
+                shared.pairing = None;
+                drop(shared);
+                self.state.audit("pair_link_used_twice", Some(from), "");
+                self.signal(first.0, Signal::PairReject);
+                self.signal(from, Signal::PairReject);
+                let _ = self.events.send(HostEvent::PairCancelled { name: first.1 });
                 return;
             }
             request.name = clean_name(&request.name);
             let name = request.name.clone();
+            let code = pairing_code(&host_key, &request.public_key);
             pairing.request = Some(request);
-            name
+            (name, code)
         };
-        let _ = self.events.send(HostEvent::PairRequested { name });
+        let _ = self.events.send(HostEvent::PairRequested { name, code });
     }
 
     /// Called only after a person at this computer agreed.
@@ -286,6 +310,7 @@ impl Host {
             .map_err(|e| format!("cannot save: {e}"))?;
         self.state
             .audit("paired", Some(device), &format!("{permissions:?}"));
+        self.update_session(device, permissions);
         self.to_server(ToServer::Allow { device });
         let accept = PairAccept::new(
             &secret,
@@ -320,12 +345,16 @@ impl Host {
             .map_err(|e| e.to_string())?;
         self.state
             .audit("permissions", Some(device), &format!("{permissions:?}"));
+        self.update_session(device, permissions);
+        Ok(())
+    }
+
+    fn update_session(&self, device: DeviceId, permissions: Permissions) {
         if let Some(a) = &self.shared().active
             && a.device == device
         {
-            let _ = a.commands.try_send(Command::SetPermissions(permissions));
+            let _ = a.permissions.send(permissions);
         }
-        Ok(())
     }
 
     /// Forgets a controller and ends its session immediately.
@@ -351,19 +380,35 @@ impl Host {
 
     fn on_offer(self: &Arc<Self>, from: DeviceId, offer: Offer) {
         let session_id = offer.session_id;
-        let Some(paired) = self.state.find(from) else {
-            return self.refuse(from, session_id, EndReason::NotPaired);
-        };
-        let (commands, inbox) = mpsc::channel(64);
-        let ice_servers = {
+        let (candidates, inbox) = mpsc::channel(64);
+        let (paired, permissions, ice_servers) = {
             let mut shared = self.shared();
+            // Read under the lock, so that a removal at the same moment is not missed.
+            let Some(paired) = self.state.find(from) else {
+                drop(shared);
+                return self.refuse(from, session_id, EndReason::NotPaired);
+            };
+            let pairing = shared.pairing.as_ref();
+            if pairing.is_some_and(|p| p.expires > Instant::now()) {
+                drop(shared);
+                return self.refuse(from, session_id, EndReason::Busy);
+            }
             let me = self.state.key.device_id();
             let checked = offer.verify(&paired.peer.public_key, me, unix_now(), &mut shared.replay);
             if let Err(e) = checked {
+                // A hostile server could otherwise fill the disk.
+                let quiet = shared
+                    .refused_at
+                    .is_some_and(|t| t.elapsed() < REFUSAL_PAUSE);
+                if !quiet {
+                    shared.refused_at = Some(Instant::now());
+                }
                 drop(shared);
-                tracing::warn!("refused an offer: {e}");
-                self.state
-                    .audit("offer_refused", Some(from), &e.to_string());
+                if !quiet {
+                    tracing::warn!("refused an offer: {e}");
+                    self.state
+                        .audit("offer_refused", Some(from), &e.to_string());
+                }
                 return self.refuse(from, session_id, EndReason::NotAllowed);
             }
             if paired.permissions == Permissions::default() {
@@ -375,18 +420,24 @@ impl Host {
                 drop(shared);
                 return self.refuse(from, session_id, EndReason::Busy);
             }
+            let (sender, permissions) = watch::channel(paired.permissions);
             shared.active = Some(Active {
                 id: session_id,
                 device: from,
                 name: paired.peer.name.clone(),
-                commands,
+                candidates,
+                permissions: sender,
             });
-            shared.ice_servers.clone()
+            (paired, permissions, shared.ice_servers.clone())
         };
         let options = Options {
             source: self.source,
             host_name: self.state.settings.name.clone(),
-            permissions: paired.permissions,
+            permissions,
+            audit: {
+                let host = self.clone();
+                Arc::new(move |event, detail| host.state.audit(event, Some(from), detail))
+            },
             ice_servers,
             loopback: is_loopback(&self.state.settings.server),
         };
@@ -403,7 +454,7 @@ impl Host {
         name: String,
         offer: Offer,
         options: Options,
-        inbox: mpsc::Receiver<Command>,
+        inbox: mpsc::Receiver<String>,
     ) {
         let session_id = offer.session_id;
         let reason = match Session::negotiate(options, &offer.sdp).await {

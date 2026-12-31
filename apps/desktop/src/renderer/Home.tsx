@@ -134,7 +134,9 @@ function Add(props: { client: Client; onDone: () => void; canCancel: boolean }) 
           </button>
         )}
       </div>
-      {waiting && <p>Now confirm on the other computer.</p>}
+      {waiting && <p>
+          Confirm on the other computer. It must show <b>{props.client.codeFor(link)}</b>.
+        </p>}
       {error && (
         <p className="error" role="alert">
           {error}

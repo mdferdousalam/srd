@@ -31,8 +31,9 @@ export interface Status {
 
 type HostEvent = {
   type: "event";
-  event: "pair_requested" | "session_started" | "session_ended";
+  event: "pair_requested" | "pair_cancelled" | "session_started" | "session_ended";
   name: string;
+  code?: string;
 };
 
 export interface Setup {
@@ -47,7 +48,9 @@ export interface ShareState {
   error: string;
   status: Status | null;
   /** Name of a device that waits for a decision. */
-  request: string | null;
+  request: { name: string; code: string } | null;
+  /** Pairing was stopped because two devices used one link. */
+  usedTwice: boolean;
 }
 
 interface Options {
@@ -80,6 +83,7 @@ export class Share {
       error: "",
       status: null,
       request: null,
+      usedTwice: false,
     };
   }
 
@@ -172,9 +176,10 @@ export class Share {
       return;
     }
     if (message.event === "pair_requested") {
-      this.#set({ request: message.name });
+      this.#set({ request: { name: message.name, code: message.code ?? "" } });
       this.options.pairRequested();
     }
+    if (message.event === "pair_cancelled") this.#set({ request: null, usedTwice: true });
     void this.refresh();
   }
 
@@ -189,6 +194,7 @@ export class Share {
     const input = this.#child?.stdin;
     if (!input) return Promise.resolve({ type: "error", message: "Sharing is off." });
     const kind = (request as Request).do;
+    if (kind === "pair" && this.state.usedTwice) this.#set({ usedTwice: false });
     return new Promise<Answer>((done) => {
       this.#waiting.push(done);
       input.write(`${JSON.stringify(request)}\n`);

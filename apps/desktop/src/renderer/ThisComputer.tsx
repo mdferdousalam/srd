@@ -92,7 +92,18 @@ export function ThisComputer() {
                   {message}
                 </p>
               )}
-              {link && !state.request && <Link link={link} onClose={() => setLink("")} />}
+              {state.usedTwice && (
+                <p className="error" role="alert">
+                  Pairing was stopped: two devices used the same link. Somebody else may have seen it.
+                </p>
+              )}
+              {link && !state.request && !state.usedTwice && <Link
+                  link={link}
+                  onClose={() => {
+                    setLink("");
+                    void srd.shareAsk({ do: "reject" });
+                  }}
+                />}
               {status && <Devices devices={status.devices} />}
             </>
           )}
@@ -100,7 +111,7 @@ export function ThisComputer() {
       )}
       {state.request && (
         <Decide
-          name={state.request}
+          {...state.request}
           onDone={(text) => {
             setLink("");
             setMessage(text);
@@ -256,7 +267,8 @@ function Choices(props: { value: Permissions; onChange: (value: Permissions) => 
   );
 }
 
-function Decide({ name, onDone }: { name: string; onDone: (message: string) => void }) {
+function Decide(props: { name: string; code: string; onDone: (message: string) => void }) {
+  const { name, code, onDone } = props;
   const [permissions, setPermissions] = useState(DEFAULT);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
@@ -273,7 +285,8 @@ function Decide({ name, onDone }: { name: string; onDone: (message: string) => v
       }}
     >
       <h2>Let “{name}” use this computer?</h2>
-      <p>Only continue if this is your own device and you just started pairing it.</p>
+      <p>Only continue if your device shows this same code:</p>
+      <p className="code">{code}</p>
       <Choices value={permissions} onChange={setPermissions} />
       <p className="muted">Mouse and keyboard access is close to full access to this computer.</p>
       <div className="row">

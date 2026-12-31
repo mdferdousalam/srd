@@ -265,6 +265,14 @@ export class Session extends Emitter<Events> {
   }
 
   input(event: InputEvent): void {
+    if (event.type === "text" && event.text.length > 256) {
+      // The host refuses long texts. Splits between characters, never inside one.
+      const characters = [...event.text];
+      for (let i = 0; i < characters.length; i += 128) {
+        this.#write("input", { type: "text", text: characters.slice(i, i + 128).join("") });
+      }
+      return;
+    }
     this.#write("input", event);
   }
 

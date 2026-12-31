@@ -12,7 +12,7 @@ use srd_host::state::{Settings, State};
 use srd_host::video::Source;
 use srd_proto::bytes::Bytes;
 use srd_proto::identity::{DeviceId, Identity, PublicKey, SoftwareKey};
-use srd_proto::pairing::{PairRequest, PairingLink, Permissions, Secret};
+use srd_proto::pairing::{PairRequest, PairingLink, Permissions, Secret, pairing_code};
 use srd_proto::peer::{Action, FromHost, PowerOp, Reply, ToHost};
 use srd_proto::server::{EndReason, FromServer, Signal, ToServer, sign_auth};
 use srd_proto::session::Offer;
@@ -101,8 +101,10 @@ impl World {
         let request = PairRequest::new(&link, c.key.public_key(), "Phone\u{7}".into());
         c.signal(Signal::PairRequest(request)).await;
         loop {
-            if let Response::Event(HostEvent::PairRequested { name }) = local.next().await.unwrap()
+            if let Response::Event(HostEvent::PairRequested { name, code }) =
+                local.next().await.unwrap()
             {
+                assert_eq!(code, pairing_code(&link.host_key, &c.key.public_key()));
                 assert_eq!(name, "Phone", "control characters are removed");
                 break;
             }
@@ -462,4 +464,30 @@ async fn a_wrong_pairing_proof_never_reaches_the_user() {
     assert!(quiet.is_err(), "{quiet:?}");
     assert!(world.host.confirm_pairing(view_only()).is_err());
     assert!(world.host.state.paired().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pairing_stops_sessions_and_a_link_used_twice() {
+    let world = World::start().await;
+    let mut phone = world.pair(view_only()).await;
+    let mut peer = phone.connect().await;
+    peer.hello().await;
+
+    // Someone who watches could read the code, so watching stops.
+    let link = world.host.start_pairing().await.unwrap();
+    until(|| world.host.viewer().is_none()).await;
+    phone.expect_end(EndReason::Closed).await;
+    let offer = Offer::sign(&phone.key, phone.host(), "v=0".into(), unix_now());
+    phone.signal(Signal::Offer(offer)).await;
+    phone.expect_end(EndReason::Busy).await;
+
+    let mut events = world.host.subscribe();
+    let mut tablet = Controller::join(&world.address, link.enrol_token, link.host_key).await;
+    for c in [&mut tablet, &mut phone] {
+        let request = PairRequest::new(&link, c.key.public_key(), "Tablet".into());
+        c.signal(Signal::PairRequest(request)).await;
+        timeout(WAIT, events.recv()).await.unwrap().unwrap();
+    }
+    assert!(matches!(tablet.next_signal().await, Signal::PairReject));
+    assert!(world.host.confirm_pairing(view_only()).is_err());
 }

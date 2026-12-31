@@ -1,11 +1,13 @@
 //! Turns remote input into local input, on its own thread.
 
 use std::collections::BTreeSet;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::thread;
 
 use enigo::{Axis, Coordinate, Direction, Enigo, Keyboard, Mouse, Settings};
-use srd_proto::peer::{Button, InputEvent, PointerMove};
+use srd_proto::peer::{Button, InputEvent, MAX_TEXT, PointerMove};
 
 use crate::keymap;
 
@@ -176,43 +178,80 @@ enum Command {
     Area(Area),
 }
 
-/// Handle to the input thread. Dropping it releases everything held.
-pub struct Input(Sender<Command>);
+/// Waiting input. More than this means that the system cannot keep up.
+const QUEUE: usize = 256;
+
+#[derive(Default)]
+struct Flags {
+    /// Nothing more may be pressed, not even what is already waiting.
+    stop: AtomicBool,
+    /// Input was lost, so held keys may be wrong.
+    release: AtomicBool,
+}
+
+/// Handle to the input thread. Dropping it discards waiting input and releases
+/// everything held.
+pub struct Input {
+    queue: SyncSender<Command>,
+    flags: Arc<Flags>,
+}
+
+impl Drop for Input {
+    fn drop(&mut self) {
+        self.flags.stop.store(true, Ordering::SeqCst);
+    }
+}
 
 impl Input {
     /// `blocked` is called once if the operating system refuses input.
     pub fn start(area: Area, blocked: impl FnOnce(String) + Send + 'static) -> Self {
-        let (tx, rx) = channel();
+        let (input, rx, flags) = Self::queue();
         thread::spawn(move || {
             let settings = Settings {
                 open_prompt_to_get_permissions: true,
                 ..Settings::default()
             };
             match Enigo::new(&settings) {
-                Ok(enigo) => run(Injector::new(enigo, area), &rx),
+                Ok(enigo) => run(Injector::new(enigo, area), &rx, &flags),
                 Err(e) => blocked(e.to_string()),
             }
         });
-        Self(tx)
+        input
     }
 
     /// For test mode: writes input to the log and never touches this computer.
     pub fn log_only(area: Area) -> Self {
-        let (tx, rx) = channel();
-        thread::spawn(move || run(Injector::new(LogSink, area), &rx));
-        Self(tx)
+        let (input, rx, flags) = Self::queue();
+        thread::spawn(move || run(Injector::new(LogSink, area), &rx, &flags));
+        input
+    }
+
+    fn queue() -> (Self, Receiver<Command>, Arc<Flags>) {
+        let (queue, rx) = sync_channel(QUEUE);
+        let flags = Arc::new(Flags::default());
+        let input = Self {
+            queue,
+            flags: flags.clone(),
+        };
+        (input, rx, flags)
     }
 
     pub fn event(&self, e: InputEvent) {
-        let _ = self.0.send(Command::Event(e));
+        if matches!(&e, InputEvent::Text { text } if text.len() > MAX_TEXT) {
+            return;
+        }
+        if self.queue.try_send(Command::Event(e)).is_err() {
+            self.flags.release.store(true, Ordering::SeqCst);
+        }
     }
 
     pub fn pointer(&self, m: PointerMove) {
-        let _ = self.0.send(Command::Pointer(m));
+        // Losing a movement does no harm: the next one replaces it.
+        let _ = self.queue.try_send(Command::Pointer(m));
     }
 
     pub fn set_area(&self, area: Area) {
-        let _ = self.0.send(Command::Area(area));
+        let _ = self.queue.send(Command::Area(area));
     }
 }
 
@@ -245,8 +284,14 @@ impl Sink for LogSink {
     }
 }
 
-fn run<S: Sink>(mut injector: Injector<S>, rx: &Receiver<Command>) {
+fn run<S: Sink>(mut injector: Injector<S>, rx: &Receiver<Command>, flags: &Flags) {
     for command in rx {
+        if flags.stop.load(Ordering::SeqCst) {
+            break;
+        }
+        if flags.release.swap(false, Ordering::SeqCst) {
+            let _ = injector.release_all();
+        }
         let result = match command {
             Command::Event(e) => injector.event(e),
             Command::Pointer(m) => injector.pointer(m),
@@ -291,6 +336,41 @@ mod tests {
             self.0.push(format!("scroll {dx},{dy}"));
             Ok(())
         }
+    }
+
+    #[test]
+    fn waiting_input_is_discarded_after_a_stop() {
+        struct Slow(std::sync::mpsc::Sender<()>);
+        impl Sink for Slow {
+            fn key(&mut self, _: u16, _: bool) -> Result<(), String> {
+                Ok(())
+            }
+            fn text(&mut self, _: &str) -> Result<(), String> {
+                let _ = self.0.send(());
+                thread::sleep(std::time::Duration::from_millis(50));
+                Ok(())
+            }
+            fn button(&mut self, _: Button, _: bool) -> Result<(), String> {
+                Ok(())
+            }
+            fn move_to(&mut self, _: i32, _: i32) -> Result<(), String> {
+                Ok(())
+            }
+            fn scroll(&mut self, _: i32, _: i32) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let (typed, seen) = std::sync::mpsc::channel();
+        let (input, rx, flags) = Input::queue();
+        let area = injector().area;
+        let worker = thread::spawn(move || run(Injector::new(Slow(typed), area), &rx, &flags));
+        for _ in 0..1000 {
+            input.event(InputEvent::Text { text: "x".into() });
+        }
+        seen.recv().unwrap();
+        drop(input);
+        worker.join().unwrap();
+        assert!(seen.iter().count() <= 1, "input ran after the stop");
     }
 
     fn injector() -> Injector<Log> {

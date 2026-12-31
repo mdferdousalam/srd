@@ -100,6 +100,14 @@ export function pairRequest(link: PairingLink, me: Identity, name: string): Pair
   return { public_key: me.publicKey, name, proof: proof(link, "srd-pair-request-v1", fields) };
 }
 
+/** Six digits that both devices show, so that a person can compare them. */
+export function pairingCode(hostKey: string, controllerKey: string): string {
+  const fields = [decode(hostKey, 65), decode(controllerKey, 65)];
+  const hash = sha256(transcript("srd-pair-code-v1", fields));
+  const number = new DataView(hash.buffer, hash.byteOffset).getUint32(0) % 1_000_000;
+  return String(number).padStart(6, "0").replace(/^.../, "$& ");
+}
+
 export function verifyAccept(link: PairingLink, me: Identity, accept: PairAccept): boolean {
   const bits = ORDER.reduce((sum, key, i) => sum | (accept.permissions[key] ? 1 << i : 0), 0);
   const fields = [decode(me.publicKey, 65), utf8(accept.host_name), new Uint8Array([bits])];

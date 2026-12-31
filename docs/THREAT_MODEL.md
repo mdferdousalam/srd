@@ -24,7 +24,8 @@ Host control, screen contents, files, clipboard, keystrokes, device private keys
 | Server adds its own device to a host | Pairing needs the QR secret and confirmation at the host |
 | Old messages are replayed | Nonces, timestamps, used session IDs rejected |
 | Pairing is guessed | 128-bit single-use secret, 2-minute expiry, rate limit |
-| Phone is stolen | Non-exportable key, biometrics or PIN to open, revoke from the host |
+| Someone sees the QR code | Matching codes on both devices, link works for one device only, sessions stop while pairing |
+| Phone is stolen | Key in the system keystore, face, finger or code to open the app, remove at the host and with `srd-server remove` |
 | Controller exceeds its permissions | `srd-service` checks every message, never the UI |
 | Malicious data from a controller | Memory-safe parsing, size limits, fuzz tests |
 | Malicious host attacks a controller | Electron sandbox and context isolation on, no remote content, host strings shown as text, received filenames sanitised |
@@ -43,6 +44,16 @@ granted per device at the host.
 - `control` is close to full access: someone with mouse and keyboard can open a
   terminal themselves. The pairing screen must say so.
 - Revoking a device ends its active session immediately.
+
+## Known gaps in the preview
+
+- The phone's key is stored encrypted but is used by the app itself, so malware that
+  controls the unlocked phone could copy it. Hardware-held keys are planned.
+- The six digits can be faked by someone who has both seen the QR code and controls the
+  server.
+- On Windows, another user of the same computer could block or imitate the local control
+  pipe of the `srd-host` command line.
+- The desktop app on Linux stores its key unencrypted if there is no system keyring.
 
 ## Logging
 

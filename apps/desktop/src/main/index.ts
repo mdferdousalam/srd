@@ -53,9 +53,6 @@ const calls = {
 
   async save(value: unknown): Promise<void> {
     if (typeof value !== "string") throw new Error("invalid value");
-    if (!safeStorage.isEncryptionAvailable()) {
-      throw new Error("This computer has no secure storage for keys. Set up a system keyring.");
-    }
     // Replacing in one step means a crash cannot lose the pairings.
     await writeFile(`${file()}.new`, safeStorage.encryptString(value), { mode: 0o600 });
     await rename(`${file()}.new`, file());
@@ -183,6 +180,10 @@ if (!app.requestSingleInstanceLock()) {
     }
     if (process.platform !== "darwin") Menu.setApplicationMenu(null);
     createIndicator({ share, open: showWindow });
+    // Some Linux desktops have no keyring. The file is still readable only by this user.
+    if (process.platform === "linux" && !safeStorage.isEncryptionAvailable()) {
+      safeStorage.setUsePlainTextEncryption(true);
+    }
     createWindow();
     void share.start();
   });

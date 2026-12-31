@@ -44,6 +44,9 @@ test("key codes follow the HID table", () => {
     0x1d, 0x27, 0x38, 0x45,
   ]);
   expect([usage("ArrowUp"), usage("Numpad0"), usage("MetaRight"), usage("?")]).toEqual([
-    0x52, 0x62, 0xe7, undefined,
+    0x52,
+    0x62,
+    0xe7,
+    undefined,
   ]);
 });

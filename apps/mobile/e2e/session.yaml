@@ -2,6 +2,7 @@
 appId: io.github.mdferdousalam.srd
 ---
 - launchApp
+- runFlow: unlock.yaml
 - extendedWaitUntil:
     visible: "Desk, Online"
     timeout: 20000
@@ -9,9 +10,13 @@ appId: io.github.mdferdousalam.srd
 - extendedWaitUntil:
     visible: "Memory.*"
     timeout: 20000
-- takeScreenshot: ${SHOTS}/mobile-computer
+- takeScreenshot: mobile-computer
 - tapOn: "Restart"
-- tapOn: "Restart"
+- assertVisible: "Restart “Desk”.*"
+# The first one is the button behind the dialog.
+- tapOn:
+    text: "Restart"
+    index: 1
 - assertVisible: "disabled in test mode"
 - tapOn: "Connect to screen"
 - extendedWaitUntil:
@@ -22,8 +27,15 @@ appId: io.github.mdferdousalam.srd
 - tapOn:
     id: "screen"
 - tapOn: "Keyboard"
+# iOS explains its keyboard the first time.
+- runFlow:
+    when:
+      visible: "Continue"
+    commands:
+      - tapOn: "Continue"
 - inputText: "hi"
-- tapOn: "Esc"
-- takeScreenshot: ${SHOTS}/mobile-remote
+- tapOn: "Ctrl"
+- inputText: "c"
+- takeScreenshot: mobile-remote
 - tapOn: "Close"
 - assertVisible: "Your computers"

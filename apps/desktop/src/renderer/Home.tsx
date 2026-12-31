@@ -22,11 +22,7 @@ export function Home({ client, message, onOpen }: Props) {
         </p>
       )}
       {adding && (
-        <Add
-          client={client}
-          onDone={() => setAdding(false)}
-          canCancel={client.hosts.length > 0}
-        />
+        <Add client={client} onDone={() => setAdding(false)} canCancel={client.hosts.length > 0} />
       )}
       {client.hosts.length === 0 && !adding && (
         <p className="muted">
@@ -43,7 +39,11 @@ export function Home({ client, message, onOpen }: Props) {
   );
 }
 
-function Computer({ client, host, onOpen }: { client: Client; host: Host } & Pick<Props, "onOpen">) {
+function Computer({
+  client,
+  host,
+  onOpen,
+}: { client: Client; host: Host } & Pick<Props, "onOpen">) {
   const [removing, setRemoving] = useState(false);
   const online = client.isOnline(host);
   const status = !client.isServerConnected(host)

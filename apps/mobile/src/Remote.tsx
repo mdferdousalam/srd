@@ -1,10 +1,16 @@
-import { usage, type Client, type Host, type HostInfo, type Session, type Status } from "@srd/client";
+import {
+  usage,
+  type Client,
+  type Host,
+  type HostInfo,
+  type Session,
+  type Status,
+} from "@srd/client";
 import * as Clipboard from "expo-clipboard";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -12,6 +18,7 @@ import {
   View,
   type GestureResponderEvent,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RTCView } from "react-native-webrtc";
 import { Gestures, type Mode, type Touch } from "./gestures.ts";
 import { FILLER, press, typed, type Modifier } from "./typing.ts";
@@ -48,6 +55,7 @@ interface Props {
 
 export function Remote({ client, host, onEnd }: Props) {
   useKeepAwake();
+  const insets = useSafeAreaInsets();
   const session = useRef<Session>(undefined);
   const [status, setStatus] = useState<Status>("connecting");
   const [info, setInfo] = useState<HostInfo>();
@@ -73,7 +81,9 @@ export function Remote({ client, host, onEnd }: Props) {
       current.on("stream", (stream) => setUrl((stream as unknown as { toURL(): string }).toURL())),
       current.on("clipboard", (text) => void Clipboard.setStringAsync(text)),
       current.on("inputBlocked", () =>
-        setNote("That computer blocks mouse and keyboard. Allow SRD in its accessibility settings."),
+        setNote(
+          "That computer blocks mouse and keyboard. Allow SRD in its accessibility settings.",
+        ),
       ),
     ];
     return () => {
@@ -167,7 +177,9 @@ export function Remote({ client, host, onEnd }: Props) {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
+      // Its own position does not include the area around the notch.
+      keyboardVerticalOffset={insets.top}
     >
       <View
         ref={surface}

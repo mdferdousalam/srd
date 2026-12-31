@@ -19,8 +19,7 @@ function setup(mode: Mode) {
   g.mode = mode;
   return { log, g };
 }
-const at = (...points: [number, number][]) =>
-  points.map(([x, y], i) => ({ id: String(i), x, y }));
+const at = (...points: [number, number][]) => points.map(([x, y], i) => ({ id: String(i), x, y }));
 
 test("trackpad: tap clicks, two fingers right-click", () => {
   const { log, g } = setup("trackpad");
@@ -117,7 +116,11 @@ test("the view follows the pointer", () => {
 
 const show = (events: ReturnType<typeof typed>) =>
   events.map((e) =>
-    e.type === "text" ? e.text : e.type === "key" ? `${e.usage.toString(16)}${e.down ? "+" : "-"}` : e.type,
+    e.type === "text"
+      ? e.text
+      : e.type === "key"
+        ? `${e.usage.toString(16)}${e.down ? "+" : "-"}`
+        : e.type,
   );
 const none = new Set<never>();
 
@@ -126,11 +129,20 @@ test("typing sends text, Backspace and Enter", () => {
   expect(show(typed(`${FILLER}ab`, `${FILLER}a`, none))).toEqual(["2a+", "2a-"]);
   expect(show(typed(FILLER, `${FILLER}a\nb`, none))).toEqual(["a", "28+", "28-", "b"]);
   // Autocorrect replaces the end of a word.
-  expect(show(typed(`${FILLER}teh`, `${FILLER}the`, none))).toEqual(["2a+", "2a-", "2a+", "2a-", "he"]);
+  expect(show(typed(`${FILLER}teh`, `${FILLER}the`, none))).toEqual([
+    "2a+",
+    "2a-",
+    "2a+",
+    "2a-",
+    "he",
+  ]);
 });
 
 test("Ctrl+C is sent as keys, not as text", () => {
   expect(show(typed(FILLER, `${FILLER}c`, new Set(["ControlLeft"])))).toEqual([
-    "e0+", "6+", "6-", "e0-",
+    "e0+",
+    "6+",
+    "6-",
+    "e0-",
   ]);
 });

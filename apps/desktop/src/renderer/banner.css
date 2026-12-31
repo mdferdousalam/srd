@@ -6,10 +6,25 @@ body {
   gap: 10px;
   padding: 0 8px 0 14px;
   box-sizing: border-box;
-  font: 13px system-ui, sans-serif;
+  font:
+    13px system-ui,
+    sans-serif;
   color: #fff;
   background: #8c2f26;
   app-region: drag;
 }
-span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button { app-region: no-drag; font: inherit; color: #8c2f26; background: #fff; border: 0; border-radius: 5px; padding: 5px 10px; }
+span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button {
+  app-region: no-drag;
+  font: inherit;
+  color: #8c2f26;
+  background: #fff;
+  border: 0;
+  border-radius: 5px;
+  padding: 5px 10px;
+}

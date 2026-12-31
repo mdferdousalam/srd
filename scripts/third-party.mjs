@@ -61,5 +61,7 @@ if (process.argv[2] === "desktop") {
 const line = "=".repeat(72);
 console.log("SRD includes the following third-party software.\n");
 for (const [name, { licence, text }] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
-  console.log(`${line}\n${name} — ${licence ?? "see text"}\n${line}\n${text || "(No licence file included.)"}\n`);
+  console.log(
+    `${line}\n${name} — ${licence ?? "see text"}\n${line}\n${text || "(No licence file included.)"}\n`,
+  );
 }

@@ -1,8 +1,4 @@
-import {
-  authenticateAsync,
-  getEnrolledLevelAsync,
-  SecurityLevel,
-} from "expo-local-authentication";
+import { authenticateAsync, getEnrolledLevelAsync, SecurityLevel } from "expo-local-authentication";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { Button, color, Label } from "./ui.tsx";

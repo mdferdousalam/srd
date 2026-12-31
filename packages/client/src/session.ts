@@ -138,7 +138,8 @@ export class Session extends Emitter<Events> {
       pointer: pc.createDataChannel("pointer", { ordered: false, maxRetransmits: 0 }),
     };
     const { control, clipboard } = this.#channels as Record<string, RTCDataChannel>;
-    control!.onopen = () => this.#send({ type: "hello", min_version: VERSION, max_version: VERSION });
+    control!.onopen = () =>
+      this.#send({ type: "hello", min_version: VERSION, max_version: VERSION });
     control!.onclose = () => fail("The connection closed.");
     control!.onmessage = ({ data }) => this.#onControl(parse<FromHost>(data), onConnected);
     clipboard!.onmessage = ({ data }) => {

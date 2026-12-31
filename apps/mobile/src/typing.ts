@@ -39,11 +39,17 @@ const SYMBOLS: Record<string, string> = {
 /** The key for a character on a US keyboard, needed for shortcuts such as Ctrl+C. */
 function keyFor(character: string): number | undefined {
   const upper = character.toUpperCase();
-  return usage(SYMBOLS[character] ?? (/[0-9]/.test(character) ? `Digit${character}` : `Key${upper}`));
+  return usage(
+    SYMBOLS[character] ?? (/[0-9]/.test(character) ? `Digit${character}` : `Key${upper}`),
+  );
 }
 
 /** What to send when the hidden field changes from `before` to `after`. */
-export function typed(before: string, after: string, modifiers: ReadonlySet<Modifier>): InputEvent[] {
+export function typed(
+  before: string,
+  after: string,
+  modifiers: ReadonlySet<Modifier>,
+): InputEvent[] {
   let same = 0;
   while (same < before.length && before[same] === after[same]) same++;
   const events: InputEvent[] = [];

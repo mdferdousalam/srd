@@ -1,0 +1,9 @@
+packages/protocol/generated
+pnpm-lock.yaml
+*.md
+spike
+target
+out
+dist
+ios
+android

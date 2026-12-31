@@ -79,7 +79,10 @@ export function ThisComputer() {
                   Pair a device
                 </button>
                 {status?.viewer && (
-                  <button className="danger" onClick={() => void srd.shareAsk({ do: "disconnect" })}>
+                  <button
+                    className="danger"
+                    onClick={() => void srd.shareAsk({ do: "disconnect" })}
+                  >
                     Disconnect {status.viewer}
                   </button>
                 )}

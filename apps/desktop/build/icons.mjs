@@ -8,7 +8,12 @@ import { _electron } from "playwright-core";
 const here = import.meta.dirname;
 const app = await _electron.launch({
   executablePath: electron,
-  args: [join(here, ".."), `--user-data-dir=${mkdtempSync(join(tmpdir(), "srd-"))}`, "--use-mock-keychain", "--force-device-scale-factor=1"],
+  args: [
+    join(here, ".."),
+    `--user-data-dir=${mkdtempSync(join(tmpdir(), "srd-"))}`,
+    "--use-mock-keychain",
+    "--force-device-scale-factor=1",
+  ],
 });
 const page = await app.firstWindow();
 for (const [source, target, size] of [

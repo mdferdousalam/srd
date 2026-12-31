@@ -4,11 +4,10 @@ appId: io.github.mdferdousalam.srd
 - launchApp:
     clearState: true
     clearKeychain: true
-- assertVisible: "Your computers"
+- runFlow: unlock.yaml
 - tapOn: "Add computer"
 - tapOn: "Pairing link"
 - inputText: "hello"
-- hideKeyboard
 - tapOn: "Pair"
 - assertVisible: "This is not an SRD pairing link."
 - openLink: ${LINK}
@@ -22,4 +21,4 @@ appId: io.github.mdferdousalam.srd
 - extendedWaitUntil:
     visible: "Desk, Online"
     timeout: 20000
-- takeScreenshot: ${SHOTS}/mobile-home
+- takeScreenshot: mobile-home

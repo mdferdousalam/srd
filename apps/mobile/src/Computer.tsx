@@ -1,4 +1,14 @@
-import type { Action, Client, Host, HostInfo, PowerOp, Process, Reply, Session, Stats } from "@srd/client";
+import type {
+  Action,
+  Client,
+  Host,
+  HostInfo,
+  PowerOp,
+  Process,
+  Reply,
+  Session,
+  Stats,
+} from "@srd/client";
 import { useEffect, useRef, useState } from "react";
 import { Alert, FlatList, StyleSheet, TextInput, View } from "react-native";
 import { Button, color, Label } from "./ui.tsx";
@@ -158,8 +168,10 @@ export function Computer({ client, host, onConnect, onBack }: Props) {
               title="End"
               kind="quiet"
               onPress={() =>
-                confirm(`End “${item.name}”?`, "End", () =>
-                  void run({ do: "kill", pid: item.pid, start_time: item.start_time }),
+                confirm(
+                  `End “${item.name}”?`,
+                  "End",
+                  () => void run({ do: "kill", pid: item.pid, start_time: item.start_time }),
                 )
               }
             />

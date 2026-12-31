@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRD spike</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font: 14px/1.5 ui-monospace, monospace; }
+  video { display: block; width: 100%; max-height: 80vh; background: #000; }
+  pre { margin: 0; padding: 12px; white-space: pre-wrap; }
+</style>
+<video id="video" autoplay playsinline muted></video>
+<pre id="out" role="status">Connecting…</pre>
+<script>
+const query = location.search;
+const out = document.getElementById("out");
+const video = document.getElementById("video");
+const metas = new Map();
+let samples = [], unmatched = 0, best = null, previous = null;
+
+const pct = (list, p) => {
+  if (!list.length) return null;
+  const s = [...list].sort((a, b) => a - b);
+  return +s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(1);
+};
+const fail = (e) => { out.textContent = "Failed: " + (e.message || e); };
+
+async function start() {
+  const turn = await (await fetch("/config" + query)).json();
+  const pc = new RTCPeerConnection(turn ? {
+    iceServers: [{ urls: turn[0], username: turn[1], credential: turn[2] }],
+    iceTransportPolicy: "relay",
+  } : {});
+  const { receiver } = pc.addTransceiver("video", { direction: "recvonly" });
+  if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = 0;
+
+  const meta = pc.createDataChannel("meta", { ordered: false, maxRetransmits: 0 });
+  meta.onopen = () => {
+    const ping = () => meta.readyState === "open" &&
+      meta.send(JSON.stringify({ ping: performance.now() }));
+    for (let i = 0; i < 20; i++) setTimeout(ping, i * 50);
+    setInterval(ping, 1000);
+  };
+  meta.onmessage = async ({ data }) => {
+    const now = performance.now();
+    const m = JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data));
+    if (m.pong !== undefined) {
+      // The fastest round trip gives the best clock offset.
+      const rtt = now - m.pong;
+      if (!best || rtt < best.rtt) best = { rtt, offset: m.host_us / 1000 - (m.pong + rtt / 2) };
+      return;
+    }
+    metas.set(m.rtp, m);
+    if (metas.size > 600) metas.delete(metas.keys().next().value);
+  };
+
+  pc.ontrack = ({ track }) => {
+    video.srcObject = new MediaStream([track]);
+    const onFrame = (_, f) => {
+      video.requestVideoFrameCallback(onFrame);
+      const m = metas.get(f.rtpTimestamp);
+      if (!m || !best) { unmatched++; return; }
+      const host = (ms) => ms + best.offset;
+      const received = f.receiveTime === undefined ? null : host(f.receiveTime);
+      samples.push({
+        capture: (m.picked - m.shown) / 1000,
+        encode: (m.encoded - m.picked) / 1000,
+        network: received && received - m.encoded / 1000,
+        display: received && host(f.expectedDisplayTime) - received,
+        total: host(f.expectedDisplayTime) - m.shown / 1000,
+      });
+    };
+    video.requestVideoFrameCallback(onFrame);
+  };
+  pc.onconnectionstatechange = () => {
+    if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
+      fail("connection " + pc.connectionState);
+    }
+  };
+
+  await pc.setLocalDescription();
+  await new Promise((done) => {
+    if (pc.iceGatheringState === "complete") return done();
+    pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && done();
+    setTimeout(done, 3000);
+  });
+  const res = await fetch("/offer" + query, {
+    method: "POST", body: JSON.stringify(pc.localDescription),
+  });
+  if (!res.ok) throw new Error("host refused the connection");
+  await pc.setRemoteDescription(await res.json());
+  setInterval(() => report(pc).catch(fail), 2000);
+}
+
+async function report(pc) {
+  const stats = [...(await pc.getStats()).values()];
+  const rtp = stats.find((s) => s.type === "inbound-rtp" && s.kind === "video");
+  if (!rtp) return;
+  const transport = stats.find((s) => s.type === "transport");
+  const pair = stats.find((s) => s.id === transport?.selectedCandidatePairId);
+  const local = stats.find((s) => s.id === pair?.localCandidateId);
+  const seconds = previous ? (rtp.timestamp - previous.timestamp) / 1000 : 0;
+  const delta = (k) => (previous ? rtp[k] - previous[k] : 0);
+  const part = (k) => {
+    const list = samples.map((s) => s[k]).filter((v) => v !== null);
+    return { p50: pct(list, 0.5), p95: pct(list, 0.95) };
+  };
+  const result = {
+    size: `${rtp.frameWidth}x${rtp.frameHeight}`,
+    fps: seconds ? +(delta("framesDecoded") / seconds).toFixed(1) : null,
+    mbps: seconds ? +(delta("bytesReceived") * 8 / seconds / 1e6).toFixed(1) : null,
+    lost: rtp.packetsLost, dropped: rtp.framesDropped, freezes: rtp.freezeCount,
+    decoder: rtp.decoderImplementation, path: local?.candidateType,
+    clock_rtt_ms: best && +best.rtt.toFixed(2),
+    frames: samples.length, unmatched,
+    latency_ms: Object.fromEntries(
+      ["capture", "encode", "network", "display", "total"].map((k) => [k, part(k)])),
+  };
+  previous = rtp; samples = []; unmatched = 0;
+  out.textContent = JSON.stringify(result, null, 2);
+  await fetch("/stats" + query, { method: "POST", body: JSON.stringify(result) });
+}
+start().catch(fail);
+</script>
+</html>

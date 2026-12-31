@@ -61,10 +61,11 @@ stays in Rust, so an idle controlled machine does not run Electron.
 
 [str0m](https://github.com/algesten/str0m) provides ICE, DTLS, data channels, NACK
 and bandwidth estimation. It leaves encoding to us, which suits hardware encoders.
-It has no TURN client, so relay candidates need a separate one **[verify]**.
+It has no TURN client, and the host does not need one: the controller uses the relay and
+the host sends to the relay's address. A host network that blocks all outgoing UDP is
+not supported.
 
-Phase 0 decides this with measurements. If str0m misses the targets, the fallback is
-Rust bindings to Google's libwebrtc, at the cost of a much heavier build.
+Phase 0 [confirmed](PHASE-0.md) this works with Chrome, directly and through coturn.
 
 ### Video: H.264
 

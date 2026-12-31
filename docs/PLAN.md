@@ -26,8 +26,8 @@ and a changed plan.
 - [x] `srd-proto`, generated TypeScript types, CI
 - [x] `srd-server`: enrolment, presence, signalling, TURN credentials, Docker Compose
 - [ ] Server deployed on a real VPS
-- [ ] Service and agent split, device keys, IPC
-- [ ] Pairing, signed sessions, permissions, revocation
+- [x] Host program: device keys, local control, command line
+- [x] Pairing, signed sessions, permissions, revocation
 - [ ] Desktop controller, view-only
 - [ ] Permission onboarding, session indicator, disconnect button
 
@@ -60,10 +60,13 @@ tampering server is rejected.
 ## Phase 5: Daily use
 
 - [ ] File transfer with resume, system audio
-- [ ] Start at boot, unattended access, login window findings documented
+- [ ] Service and agent split, start at boot, unattended access, login window findings documented
 - [ ] Terminal, audit log viewer
 
 ## Phase 6: Linux host
+
+The portable path (software encoding, `xcap`, `enigo`) is written and tested with a test
+picture only. It has not been used on a real Linux desktop.
 
 - [ ] X11 capture and input
 - [ ] Wayland through the portal, with saved consent
@@ -71,6 +74,8 @@ tampering server is rejected.
 - [ ] Tested on Ubuntu GNOME and Fedora KDE
 
 ## Phase 7: Windows host
+
+Same state as Linux: portable path only, never used on a real Windows PC.
 
 - [ ] Service, session agent, capture, input, encoding
 - [ ] UAC prompts and login screen

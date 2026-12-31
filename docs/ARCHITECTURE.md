@@ -36,7 +36,14 @@ impossible, coturn relays packets it cannot decrypt.
 | `apps/mobile` | React Native (Expo dev build) | Mobile controller |
 | `packages/client` | TypeScript | Session, signalling and input logic shared by both apps |
 
-### Why the host is two processes
+### Today: one host process
+
+`srd-host` currently does both jobs in one program that runs as the logged-in user. The
+split below arrives with start-at-boot in Phase 5. Until then, access ends at logout.
+
+Device keys are in a file only that user can read, not yet in the system keystore.
+
+### Why the host will be two processes
 
 Services that start at boot cannot use the desktop, and desktop programs do not
 survive logout. The service owns everything security-relevant. The agent does only
@@ -84,6 +91,12 @@ with selling commercial licences.
 
 All data channels on one connection share a congestion window, so a large file could
 delay input. File transfer opens its own connection on demand and closes it after.
+
+### Fast path and portable path
+
+macOS uses its own capture and hardware encoder. Linux and Windows start with portable
+libraries and the OpenH264 software encoder at 30 fps. Hardware encoding for them comes in
+Phases 6 and 7, behind the same interface.
 
 ## Platforms
 

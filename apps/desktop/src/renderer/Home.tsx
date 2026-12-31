@@ -1,5 +1,6 @@
 import type { Client, Host } from "@srd/client";
 import { useState } from "react";
+import { ThisComputer } from "./ThisComputer.tsx";
 
 interface Props {
   client: Client;
@@ -8,7 +9,7 @@ interface Props {
 }
 
 export function Home({ client, message, onOpen }: Props) {
-  const [adding, setAdding] = useState(client.hosts.length === 0);
+  const [adding, setAdding] = useState(false);
   return (
     <main className="home">
       <header>
@@ -27,11 +28,17 @@ export function Home({ client, message, onOpen }: Props) {
           canCancel={client.hosts.length > 0}
         />
       )}
+      {client.hosts.length === 0 && !adding && (
+        <p className="muted">
+          None yet. Add a computer to control it from here, or share this one below.
+        </p>
+      )}
       <ul className="hosts">
         {client.hosts.map((host) => (
           <Computer key={host.id} {...{ client, host, onOpen }} />
         ))}
       </ul>
+      <ThisComputer />
     </main>
   );
 }
@@ -105,8 +112,8 @@ function Add(props: { client: Client; onDone: () => void; canCancel: boolean }) 
       }}
     >
       <p>
-        On the computer you want to reach, run <code>srd-host pair</code>. Then paste the link it
-        shows.
+        On the computer you want to reach, open SRD and choose <b>Pair a device</b>. Then paste its
+        link here.
       </p>
       <div className="row">
         <input

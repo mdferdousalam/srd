@@ -49,6 +49,20 @@ button.quiet { background: none; border-color: transparent; color: var(--muted);
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
 .dot.on { background: #4cc38a; }
 
+.this { margin-top: 40px; }
+.this h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+.this form { display: grid; gap: 10px; max-width: 460px; }
+.this form label { display: grid; gap: 4px; }
+.check { display: flex; align-items: center; gap: 6px; }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; }
+.this .row { align-items: center; margin: 10px 0; }
+.pair { display: flex; gap: 20px; align-items: center; margin: 16px 0; }
+.pair svg { width: 200px; height: 200px; background: #fff; border-radius: 6px; flex: none; }
+.pair input { width: 100%; font-family: ui-monospace, monospace; }
+dialog { background: var(--raised); color: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 22px; max-width: 420px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+dialog h2 { margin: 0 0 8px; font-size: 17px; }
+
 .viewer { display: flex; flex-direction: column; height: 100%; }
 .viewer nav { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .viewer nav label { display: flex; align-items: center; gap: 5px; }

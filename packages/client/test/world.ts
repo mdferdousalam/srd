@@ -24,7 +24,7 @@ async function until(check: () => Promise<boolean> | boolean): Promise<void> {
   throw new Error("timed out");
 }
 
-export async function startWorld() {
+export async function startWorld({ host = true } = {}) {
   // Unix socket paths must stay short.
   const folder = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "srd-"));
   const address = `127.0.0.1:${await freePort()}`;
@@ -48,6 +48,7 @@ export async function startWorld() {
 
   start("srd-server");
   await until(() => fetch(`http://${address}/healthz`).then((r) => r.ok, () => false));
+  if (host) {
   run("srd-host", "setup", address, run("srd-server", "enrol"), "Desk");
   start("srd-host", "run", "--test-pattern");
   await until(() => {
@@ -57,8 +58,11 @@ export async function startWorld() {
       return false;
     }
   });
+  }
 
   return {
+    address,
+    enrol: () => run("srd-server", "enrol"),
     /** Everything the programs logged. */
     log: () => log.replace(/\x1b\[[0-9;]*m/g, ""),
     host: (...args: string[]) => run("srd-host", ...args),

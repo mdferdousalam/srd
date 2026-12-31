@@ -22,7 +22,7 @@ serde_json.workspace = true
 srd-proto.workspace = true
 str0m = "0.26"
 sysinfo = { version = "0.38", default-features = false, features = ["disk", "system"] }
-tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-tungstenite = { version = "0.27", features = ["rustls-tls-native-roots"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

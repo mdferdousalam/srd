@@ -22,7 +22,21 @@ const contentSecurityPolicy: Plugin = {
 
 export default defineConfig({
   main: {},
-  // A sandboxed preload script must be CommonJS.
-  preload: { build: { rollupOptions: { output: { format: "cjs", entryFileNames: "[name].cjs" } } } },
-  renderer: { plugins: [react(), contentSecurityPolicy] },
+  preload: {
+    build: {
+      // Sandboxed preload scripts must be CommonJS, each in one file.
+      rollupOptions: {
+        input: { index: "src/preload/index.ts", banner: "src/preload/banner.ts" },
+        output: { format: "cjs", entryFileNames: "[name].cjs" },
+      },
+    },
+  },
+  renderer: {
+    plugins: [react(), contentSecurityPolicy],
+    build: {
+      rollupOptions: {
+        input: { index: "src/renderer/index.html", banner: "src/renderer/banner.html" },
+      },
+    },
+  },
 });

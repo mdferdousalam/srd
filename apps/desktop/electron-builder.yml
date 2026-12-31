@@ -6,6 +6,7 @@ files: [out/**]
 extraResources:
   - { from: ../../LICENSE, to: LICENSE }
   - { from: ../../NOTICE, to: NOTICE }
+  - { from: ../../target/release, to: ., filter: [srd-host, srd-host.exe] }
 artifactName: SRD-${version}-${os}-${arch}.${ext}
 mac:
   target: [dmg]

@@ -9,18 +9,32 @@ import {
   Menu,
   safeStorage,
   session,
+  shell,
+  systemPreferences,
   type IpcMainInvokeEvent,
 } from "electron";
+import { createIndicator, updateIndicator } from "./indicator.ts";
+import { Share, type Setup } from "./share.ts";
 
 // Otherwise direct connections on the same network can fail: hosts cannot
 // look up the made-up names Chromium uses instead of addresses.
 app.commandLine.appendSwitch("disable-features", "WebRtcHideLocalIpsWithMdns");
 
 let window: BrowserWindow | undefined;
+let quitting = false;
 let clipboardTimer: NodeJS.Timeout | undefined;
 let lastClipboard = "";
 
 const file = () => join(app.getPath("userData"), "identity");
+
+const share = new Share({
+  home: join(app.getPath("userData"), "host"),
+  changed() {
+    updateIndicator();
+    window?.webContents.send("share", share.state);
+  },
+  pairRequested: showWindow,
+});
 
 /** The page can only call these. Each call is checked to come from our own window. */
 const calls = {
@@ -73,10 +87,41 @@ const calls = {
     await clipboard.writeText(text);
   },
 
+  shareState: () => share.state,
+  shareSetUp: (value: unknown) => share.setUp(value as Setup),
+  shareEnable: (on: unknown) => share.enable(on === true),
+  shareAsk: (request: unknown) => share.ask(request),
+
+  openAtLogin(on: unknown): boolean {
+    if (typeof on === "boolean") app.setLoginItemSettings({ openAtLogin: on });
+    return app.getLoginItemSettings().openAtLogin;
+  },
+
+  /** What macOS still blocks. Other systems do not ask. */
+  blocked(): string[] {
+    if (process.platform !== "darwin") return [];
+    const list = [];
+    if (systemPreferences.getMediaAccessStatus("screen") !== "granted") list.push("screen");
+    if (!systemPreferences.isTrustedAccessibilityClient(false)) list.push("control");
+    return list;
+  },
+
+  async openPrivacySettings(which: unknown): Promise<void> {
+    const page = which === "screen" ? "Privacy_ScreenCapture" : "Privacy_Accessibility";
+    if (which === "control") systemPreferences.isTrustedAccessibilityClient(true);
+    await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${page}`);
+  },
+
   fullScreen(): void {
     window?.setFullScreen(!window.isFullScreen());
   },
 };
+
+function showWindow(): void {
+  if (!window) createWindow();
+  window?.show();
+  window?.focus();
+}
 
 function createWindow(): void {
   window = new BrowserWindow({
@@ -99,6 +144,12 @@ function createWindow(): void {
   webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   webContents.on("will-navigate", (event) => event.preventDefault());
   webContents.on("render-process-gone", () => void calls.watchClipboard(false));
+  // While sharing, closing the window keeps the app in the menu bar or tray.
+  window.on("close", (event) => {
+    if (quitting || !share.state.enabled) return;
+    event.preventDefault();
+    window?.hide();
+  });
   window.on("closed", () => {
     void calls.watchClipboard(false);
     window = undefined;
@@ -111,16 +162,15 @@ function createWindow(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    window?.restore();
-    window?.focus();
+  app.on("second-instance", showWindow);
+  app.on("before-quit", () => {
+    quitting = true;
+    share.stop();
   });
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
   });
-  app.on("activate", () => {
-    if (!window) createWindow();
-  });
+  app.on("activate", showWindow);
   void app.whenReady().then(() => {
     // The page needs no camera, microphone or location.
     session.defaultSession.setPermissionRequestHandler((_, __, done) => done(false));
@@ -132,6 +182,8 @@ if (!app.requestSingleInstanceLock()) {
       });
     }
     if (process.platform !== "darwin") Menu.setApplicationMenu(null);
+    createIndicator({ share, open: showWindow });
     createWindow();
+    void share.start();
   });
 }

@@ -1,62 +1,40 @@
 /** The real app against the real server and host. Needs a cargo build first. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import electron from "electron";
-import { _electron, type ElectronApplication, type Page } from "playwright-core";
+import type { ElectronApplication, Page } from "playwright-core";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startWorld } from "../../../packages/client/test/world.ts";
+import { launch, profile, remove, type Running } from "./launch.ts";
 
-const profile = mkdtempSync(join(tmpdir(), "srd-app-"));
-const pictures = process.env.SRD_SCREENSHOTS;
+const folder = profile();
 let world: Awaited<ReturnType<typeof startWorld>>;
 let app: ElectronApplication;
 let page: Page;
-
-const picture = async (name: string) => {
-  if (pictures) await page.screenshot({ path: join(pictures, `${name}.png`) });
-};
-
-async function launch() {
-  app = await _electron.launch({
-    executablePath: electron as unknown as string,
-    args: [
-      join(import.meta.dirname, ".."),
-      `--user-data-dir=${profile}`,
-      // Keeps the test away from the real keychain.
-      "--use-mock-keychain",
-      "--password-store=basic",
-      ...(process.env.CI ? ["--no-sandbox"] : []),
-    ],
-  });
-  page = await app.firstWindow();
-  page.setDefaultTimeout(15_000);
-}
+let picture: Running["picture"];
 
 beforeAll(async () => {
   world = await startWorld();
-  await launch();
+  ({ app, page, picture } = await launch(folder));
 }, 60_000);
 
 afterAll(async () => {
   await app?.close();
   world?.stop();
-  rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
+  remove(folder);
 });
 
 test("pairs, shows the screen, sends input and manages", { timeout: 90_000 }, async () => {
+  await page.getByRole("button", { name: "Add computer" }).click();
   await page.getByLabel("Pairing link").fill("https://example.com");
-  await page.getByRole("button", { name: "Pair" }).click();
+  await page.getByRole("button", { name: "Pair", exact: true }).click();
   await page.getByText("not an SRD pairing link").waitFor();
 
   await page.getByLabel("Pairing link").fill(await world.pairingLink("view,control,power"));
-  await page.getByRole("button", { name: "Pair" }).click();
+  await page.getByRole("button", { name: "Pair", exact: true }).click();
   await page.getByText("Online").waitFor();
   await picture("home");
 
   // Pairings survive a restart.
   await app.close();
-  await launch();
+  ({ app, page, picture } = await launch(folder));
   await page.getByText("Online").waitFor();
 
   await page.getByRole("button", { name: "Connect" }).click();

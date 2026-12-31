@@ -62,6 +62,6 @@ test("sets up sharing, asks before pairing and shows who is connected", { timeou
   await there.getByText("The computer ended the session.").waitFor();
   await expect.poll(() => sharer.app.windows().length).toBe(1);
 
-  await here.getByLabel("Let my paired devices use this computer").uncheck();
+  await here.getByLabel("Let my paired devices use this computer").click();
   await there.getByText("Offline").waitFor();
 });

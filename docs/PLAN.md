@@ -29,16 +29,18 @@ and a changed plan.
 - [x] Host program: device keys, local control, command line
 - [x] Pairing, signed sessions, permissions, revocation
 - [x] Desktop controller
-- [ ] Permission onboarding, session indicator, disconnect button
+- [x] Permission onboarding, session indicator, disconnect button
 
 **Done when:** two machines on different networks connect, and tests prove that a
 tampering server is rejected.
 
 ## Phase 2: Control
 
-- [ ] Mouse, keyboard, layouts, shortcut mapping
-- [ ] Multiple monitors, text clipboard
-- [ ] Adaptive bitrate and resolution, reconnect within 5 seconds
+- [x] Mouse, keyboard, shortcut mapping
+- [x] Multiple monitors, text clipboard
+- [x] Adaptive bitrate, automatic reconnect
+- [ ] Checked by hand: clicking, typing, layouts, clipboard and a second monitor on real computers
+- [ ] Adaptive resolution; reconnect measured under 5 seconds
 
 **Done when:** an hour of normal work is comfortable and no keys get stuck.
 

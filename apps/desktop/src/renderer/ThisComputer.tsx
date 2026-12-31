@@ -291,6 +291,21 @@ function Decide({ name, onDone }: { name: string; onDone: (message: string) => v
   );
 }
 
+/** Shows a change at once. The new `key` replaces it with what the host really saved. */
+function DevicePermissions({ id, saved }: { id: string; saved: Permissions }) {
+  const [value, setValue] = useState(saved);
+  return (
+    <Choices
+      value={value}
+      onChange={async (permissions) => {
+        setValue(permissions);
+        const answer = await srd.shareAsk({ do: "set_permissions", device: id, permissions });
+        if (answer.type === "error") setValue(saved);
+      }}
+    />
+  );
+}
+
 function Devices({ devices }: Pick<Status, "devices">) {
   const [removing, setRemoving] = useState("");
   return (
@@ -299,12 +314,7 @@ function Devices({ devices }: Pick<Status, "devices">) {
         <li key={id}>
           <div className="grow">
             <strong>{name}</strong>
-            <Choices
-              value={permissions}
-              onChange={(value) =>
-                void srd.shareAsk({ do: "set_permissions", device: id, permissions: value })
-              }
-            />
+            <DevicePermissions key={JSON.stringify(permissions)} id={id} saved={permissions} />
           </div>
           {removing === id ? (
             <button

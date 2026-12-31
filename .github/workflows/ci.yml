@@ -9,6 +9,36 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+        if: runner.os == 'Linux'
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - name: Generated TypeScript types are up to date
+        if: runner.os == 'Linux'
+        run: |
+          git add --intent-to-add packages/protocol/generated
+          git diff --exit-code packages/protocol/generated
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/Dockerfile -t srd-server .
+      - name: Server starts and answers
+        run: |
+          docker run -d --name srd --read-only --tmpfs /data:uid=10001 -e SRD_SERVER_NAME=srd.test -p 8080:8080 srd-server
+          for i in $(seq 20); do curl -fs localhost:8080/healthz && exit 0; sleep 0.5; done
+          docker logs srd; exit 1
   spike:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -26,9 +56,13 @@ jobs:
   licences:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        manifest: [Cargo.toml, spike/Cargo.toml]
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          manifest-path: spike/Cargo.toml
+          manifest-path: ${{ matrix.manifest }}
           command: check licenses bans sources advisories

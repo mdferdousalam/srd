@@ -23,8 +23,9 @@ and a changed plan.
 
 ## Phase 1: Connect and view (macOS host)
 
-- [ ] `srd-proto`, generated TypeScript types, CI
-- [ ] `srd-server`: enrolment, presence, signalling, TURN credentials, Docker Compose
+- [x] `srd-proto`, generated TypeScript types, CI
+- [x] `srd-server`: enrolment, presence, signalling, TURN credentials, Docker Compose
+- [ ] Server deployed on a real VPS
 - [ ] Service and agent split, device keys, IPC
 - [ ] Pairing, signed sessions, permissions, revocation
 - [ ] Desktop controller, view-only

@@ -1,6 +1,7 @@
 # Protocol
 
-Status: draft, version 1. `srd-proto` will be the source of truth once it exists.
+Status: version 1. `crates/srd-proto` is the source of truth for message types; TypeScript
+types in `packages/protocol/generated` are generated from it.
 
 ## Conventions
 
@@ -21,25 +22,29 @@ SHA-256 of the public key.
 
 WebSocket over TLS at `/v1/ws`.
 
-1. Server sends `challenge {nonce}`.
-2. Device sends `auth {public_key, signature}` over
-   `"srd-auth-v1" || server_name || nonce`.
-3. Server replies `ready {presence, ice_servers}`.
+1. Server sends `challenge {nonce, server_name}`.
+2. Device sends `auth {public_key, signature, enrol_token}`, signing the nonce and the
+   server name **it connected to**, so a login cannot be reused on another server.
+3. Server replies `ready {online, ice_servers}`.
 
-A new device must first enrol with a token created by the server owner. This stops
-strangers from using the server. Enrolment gives **no** access to any host.
+A new device must first enrol with a single-use token. The server owner creates the
+first one; after that, any registered host can request a 2-minute token to place in its
+pairing QR code. This stops strangers from using the server. Enrolment gives **no**
+access to any host.
 
-| Message | Direction | Purpose |
-| --- | --- | --- |
-| `presence` | server → device | Paired device online or offline |
-| `signal {to, body}` | both | Opaque relay between paired devices |
-| `turn_credentials` | server → device | Short-lived credentials, 10 minutes |
-| `error {code, message}` | server → device | |
+Each device tells the server which peers it accepts with `allow` and `revoke`. The server
+relays signals and shows presence only when **both** sides accept each other. Pairing
+messages are the exception and are limited to 5 a minute per connection.
+
+TURN credentials last 10 minutes. `get_ice_servers` returns fresh ones.
+
+Signed and authenticated data is always a list of length-prefixed fields that starts with
+a label such as `srd-offer-v1`, so one kind of message can never pass as another.
 
 ## Pairing
 
-1. The host shows a QR code: server address, host public key, and a random 128-bit
-   secret that expires after 2 minutes and works once.
+1. The host shows a QR code: server address, host public key, a random 128-bit
+   secret, and an enrolment token. All expire after 2 minutes and work once.
 2. The controller scans it and sends its public key, name, and an HMAC-SHA-256, keyed
    with the secret, over both public keys.
 3. The host verifies it, then asks the person at the host to confirm the name and

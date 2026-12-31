@@ -348,13 +348,14 @@ impl Running {
             input.event(InputEvent::ReleaseAll);
             self.released = true;
         }
-        (silent > PING_TIMEOUT).then_some(EndReason::Closed)
+        // "Failed" tells the controller to try again.
+        (silent > PING_TIMEOUT).then_some(EndReason::Failed)
     }
 
     fn event(&mut self, event: Event) -> Result<Option<EndReason>, AnyError> {
         match event {
             Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
-                return Ok(Some(EndReason::Closed));
+                return Ok(Some(EndReason::Failed));
             }
             Event::Connected => {
                 self.connected = true;

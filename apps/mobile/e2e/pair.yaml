@@ -1,0 +1,24 @@
+# Run by e2e/run.mts, which starts a server and a host.
+appId: io.github.mdferdousalam.srd
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow: unlock.yaml
+- tapOn: "Add computer"
+- tapOn: "Pairing link"
+- inputText: "hello"
+- tapOn: "Pair"
+- assertVisible: "This is not an SRD pairing link."
+- openLink: ${LINK}
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- assertVisible: "Server: 127.0.0.1.*"
+- tapOn: "Pair"
+- extendedWaitUntil:
+    visible: "Desk, Online"
+    timeout: 20000
+- takeScreenshot: mobile-home

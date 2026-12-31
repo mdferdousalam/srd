@@ -40,9 +40,7 @@ export class Client extends Emitter<{ change: void }> {
   static async open(storage: SecureStorage, name: string): Promise<Client> {
     const text = await storage.load();
     // Broken data throws here. Replacing it silently would lose every pairing.
-    const saved: Saved = text
-      ? JSON.parse(text)
-      : { secret: Identity.generateSecret(), hosts: [] };
+    const saved: Saved = text ? JSON.parse(text) : { secret: Identity.generateSecret(), hosts: [] };
     if (!text) await storage.save(JSON.stringify(saved));
     return new Client(new Identity(saved.secret), name, storage, saved);
   }

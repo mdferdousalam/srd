@@ -63,6 +63,64 @@ jobs:
       - name: Test the real app against a real host
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter @srd/desktop test:e2e
 
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install screen, input and clipboard libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libclang-dev libpipewire-0.3-dev \
+            libdbus-1-dev libxcb1-dev libxrandr-dev libwayland-dev libegl-dev libgbm-dev libxkbcommon-dev
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - run: cargo build --locked -p srd-server -p srd-host
+      - run: npx expo prebuild -p android --no-install
+        working-directory: apps/mobile
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+        working-directory: apps/mobile/android
+      - name: Install Maestro
+        run: |
+          gh release download -R mobile-dev-inc/maestro -p maestro.zip -D "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Pair in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID: "1"
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+            node apps/mobile/e2e/run.mts pair
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screens
+          path: |
+            e2e-screenshots
+            ~/.maestro/tests
+          if-no-files-found: ignore
+
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 30

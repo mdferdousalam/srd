@@ -6,9 +6,13 @@ files: [out/**]
 extraResources:
   - { from: ../../LICENSE, to: LICENSE }
   - { from: ../../NOTICE, to: NOTICE }
+  - { from: ../../THIRD_PARTY.txt, to: THIRD_PARTY.txt }
   - { from: ../../target/release, to: ., filter: [srd-host, srd-host.exe] }
 artifactName: SRD-${version}-${os}-${arch}.${ext}
 mac:
+  # No Apple certificate yet: signs without an identity, which Apple silicon requires.
+  identity: "-"
+  hardenedRuntime: false
   target: [dmg]
   category: public.app-category.utilities
   extendInfo:
@@ -19,3 +23,15 @@ linux:
   target: [AppImage, deb]
   category: Network
   maintainer: Md Ferdous Alam <56306765+mdferdousalam@users.noreply.github.com>
+deb:
+  # The host program needs these besides the usual desktop libraries.
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libpipewire-0.3-0, libxcb1, libxrandr2, libdbus-1-3, libegl1, libgbm1, libxkbcommon0]
+# Without these, other programs could run their own code inside SRD and use its
+# screen and keyboard permissions.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  resetAdHocDarwinSignature: true

@@ -1,0 +1,41 @@
+# The simulator reaches the host directly. The Android emulator cannot, so it skips this.
+appId: io.github.mdferdousalam.srd
+---
+- launchApp
+- runFlow: unlock.yaml
+- extendedWaitUntil:
+    visible: "Desk, Online"
+    timeout: 20000
+- tapOn: "Desk, Online"
+- extendedWaitUntil:
+    visible: "Memory.*"
+    timeout: 20000
+- takeScreenshot: mobile-computer
+- tapOn: "Restart"
+- assertVisible: "Restart “Desk”.*"
+# The first one is the button behind the dialog.
+- tapOn:
+    text: "Restart"
+    index: 1
+- assertVisible: "disabled in test mode"
+- tapOn: "Connect to screen"
+- extendedWaitUntil:
+    visible: "Keyboard"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "screen"
+- tapOn: "Keyboard"
+# iOS explains its keyboard the first time.
+- runFlow:
+    when:
+      visible: "Continue"
+    commands:
+      - tapOn: "Continue"
+- inputText: "hi"
+- tapOn: "Ctrl"
+- inputText: "c"
+- takeScreenshot: mobile-remote
+- tapOn: "Close"
+- assertVisible: "Your computers"

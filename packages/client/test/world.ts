@@ -47,17 +47,22 @@ export async function startWorld({ host = true, realScreen = false } = {}) {
     execFileSync(join(bin, name + exe), args, { env, encoding: "utf8" }).trim();
 
   start("srd-server");
-  await until(() => fetch(`http://${address}/healthz`).then((r) => r.ok, () => false));
+  await until(() =>
+    fetch(`http://${address}/healthz`).then(
+      (r) => r.ok,
+      () => false,
+    ),
+  );
   if (host) {
-  run("srd-host", "setup", address, run("srd-server", "enrol"), "Desk");
-  start("srd-host", "run", ...(realScreen ? [] : ["--test-pattern"]));
-  await until(() => {
-    try {
-      return run("srd-host", "status").includes("— connected");
-    } catch {
-      return false;
-    }
-  });
+    run("srd-host", "setup", address, run("srd-server", "enrol"), "Desk");
+    start("srd-host", "run", ...(realScreen ? [] : ["--test-pattern"]));
+    await until(() => {
+      try {
+        return run("srd-host", "status").includes("— connected");
+      } catch {
+        return false;
+      }
+    });
   }
 
   return {

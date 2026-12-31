@@ -46,18 +46,19 @@ tampering server is rejected.
 
 ## Phase 3: Mobile
 
-- [ ] Working Expo and WebRTC version set proven on both platforms
-- [ ] QR pairing, app lock
-- [ ] Trackpad and direct touch, zoom, scroll, right-click, key bar
+- [ ] Working Expo and WebRTC version set proven on real phones
+- [x] QR pairing, app lock
+- [x] Trackpad and direct touch, zoom, scroll, right-click, key bar
 - [ ] iOS background and resume
 
 **Needs:** Android SDK and JDK, one Android phone, one iPhone.
 
 ## Phase 4: Manage from mobile
 
-- [ ] Device list with live stats
-- [ ] Lock, sleep, restart, shut down, Wake-on-LAN
-- [ ] Processes, app launch, volume
+- [x] Live stats
+- [x] Lock, sleep, restart, shut down
+- [x] Processes
+- [ ] Wake-on-LAN, app launch, volume
 
 ## Phase 5: Daily use
 

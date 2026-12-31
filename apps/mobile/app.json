@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "SRD",
+    "slug": "srd",
+    "scheme": "srd",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#111418",
+    "ios": {
+      "bundleIdentifier": "io.github.mdferdousalam.srd",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Connects directly to your computers on the same network.",
+        "NSFaceIDUsageDescription": "Locks SRD so that only you can reach your computers.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "io.github.mdferdousalam.srd",
+      "allowBackup": false,
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "backgroundColor": "#17363a",
+        "foregroundImage": "./assets/android-foreground.png"
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.BLUETOOTH",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Scans the pairing code on your computer.",
+          "microphonePermission": "SRD does not use the microphone."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scans the pairing code on your computer.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      ["expo-secure-store", { "configureAndroidBackup": true }],
+      "expo-local-authentication",
+      "expo-system-ui",
+      "./plugins/local-server.cjs"
+    ]
+  }
+}

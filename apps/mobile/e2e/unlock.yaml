@@ -1,0 +1,20 @@
+# The iOS simulator asks for a passcode and accepts any. Tests cannot see that
+# system window, only type into it.
+appId: io.github.mdferdousalam.srd
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - repeat:
+          times: 6
+          while:
+            notVisible: "Your computers"
+          commands:
+            - inputText: "1"
+            - pressKey: Enter
+            - waitForAnimationToEnd:
+                timeout: 3000
+- extendedWaitUntil:
+    visible: "Your computers"
+    timeout: 30000

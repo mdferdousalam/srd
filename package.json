@@ -1,0 +1,14 @@
+{
+  "name": "srd",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "desktop": "pnpm --filter @srd/desktop dev"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.31.0"
+}

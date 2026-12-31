@@ -55,6 +55,9 @@ async fn command(args: &[&str]) -> Result<(), AnyError> {
         ["setup", server, token, name] => setup(&dir, server, token, name).await,
         ["run"] => run(&dir, Source::Screen).await,
         ["run", "--test-pattern"] => run(&dir, Source::Test).await,
+        // For the desktop app, which shows the session indicator itself.
+        ["app"] => app(&dir, Source::Screen).await,
+        ["app", "--test-pattern"] => app(&dir, Source::Test).await,
         ["pair"] => pair(&dir, None).await,
         ["pair", list] => pair(&dir, Some(permissions(list)?)).await,
         ["status"] => status(&dir).await,
@@ -149,6 +152,9 @@ async fn run(dir: &Path, source: Source) -> Result<(), AnyError> {
             match event {
                 HostEvent::SessionStarted { name } => {
                     println!("● {name} is connected. To end it: srd-host disconnect");
+                    if source == Source::Screen {
+                        notify(&format!("{name} is connected to this computer"));
+                    }
                 }
                 HostEvent::SessionEnded { name } => println!("○ {name} disconnected"),
                 HostEvent::PairRequested { .. } => {}
@@ -163,6 +169,51 @@ async fn run(dir: &Path, source: Source) -> Result<(), AnyError> {
             tokio::time::sleep(Duration::from_millis(200)).await;
             Ok(())
         }
+    }
+}
+
+/// Controlled over standard input and output. Stops when the app does, so the host
+/// never runs without its indicator.
+async fn app(dir: &Path, source: Source) -> Result<(), AnyError> {
+    let host = Host::new(State::load(dir)?, source);
+    ipc::listen(host.clone(), dir).await?;
+    let result = tokio::select! {
+        error = host.run() => Err(error.to_string().into()),
+        () = ipc::serve(host.clone(), tokio::io::stdin(), tokio::io::stdout()) => Ok(()),
+    };
+    host.disconnect();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    // The runtime would otherwise wait for a blocked read of standard input.
+    if let Err(e) = &result {
+        let e: &AnyError = e;
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+    std::process::exit(0);
+}
+
+/// Tells the person at this computer, even when no terminal is visible.
+fn notify(text: &str) {
+    use std::process::{Command, Stdio};
+    let mut command = if cfg!(target_os = "macos") {
+        let mut c = Command::new("/usr/bin/osascript");
+        // The text is an argument, so a device name cannot become part of the script.
+        c.args(["-e", "on run argv", "-e"])
+            .arg("display notification (item 1 of argv) with title \"SRD\"")
+            .args(["-e", "end run", text]);
+        c
+    } else if cfg!(windows) {
+        let mut c = Command::new("msg");
+        c.args(["*", "/TIME:10", text]);
+        c
+    } else {
+        let mut c = Command::new("notify-send");
+        c.args(["--", "SRD", text]);
+        c
+    };
+    let command = command.stdin(Stdio::null()).stdout(Stdio::null());
+    if let Err(e) = command.stderr(Stdio::null()).spawn() {
+        tracing::warn!("cannot show a notification: {e}");
     }
 }
 

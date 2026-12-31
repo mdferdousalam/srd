@@ -1,0 +1,21 @@
+appId: io.github.mdferdousalam.srd
+productName: SRD
+copyright: © 2026 Md Ferdous Alam
+directories: { output: dist }
+files: [out/**]
+extraResources:
+  - { from: ../../LICENSE, to: LICENSE }
+  - { from: ../../NOTICE, to: NOTICE }
+  - { from: ../../target/release, to: ., filter: [srd-host, srd-host.exe] }
+artifactName: SRD-${version}-${os}-${arch}.${ext}
+mac:
+  target: [dmg]
+  category: public.app-category.utilities
+  extendInfo:
+    NSLocalNetworkUsageDescription: Connects directly to your computers on the same network.
+win:
+  target: [nsis]
+linux:
+  target: [AppImage, deb]
+  category: Network
+  maintainer: Md Ferdous Alam <56306765+mdferdousalam@users.noreply.github.com>

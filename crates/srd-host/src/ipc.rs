@@ -12,7 +12,9 @@ use interprocess::local_socket::{ListenerOptions, Name};
 use serde::{Deserialize, Serialize};
 use srd_proto::identity::DeviceId;
 use srd_proto::pairing::Permissions;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, ReadHalf, WriteHalf};
+use tokio::io::{
+    AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader, ReadHalf, WriteHalf,
+};
 
 use crate::host::{Host, HostEvent};
 
@@ -92,7 +94,8 @@ pub async fn listen(host: Arc<Host>, dir: &Path) -> io::Result<()> {
         loop {
             match listener.accept().await {
                 Ok(stream) => {
-                    tokio::spawn(serve(host.clone(), stream));
+                    let (reader, writer) = tokio::io::split(stream);
+                    tokio::spawn(serve(host.clone(), reader, writer));
                 }
                 Err(e) => {
                     tracing::warn!("local control: {e}");
@@ -104,9 +107,13 @@ pub async fn listen(host: Arc<Host>, dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-async fn serve(host: Arc<Host>, stream: Stream) {
+/// Answers requests and reports events until the other end closes.
+pub async fn serve(
+    host: Arc<Host>,
+    reader: impl AsyncRead + Unpin,
+    mut writer: impl AsyncWrite + Unpin,
+) {
     let mut events = host.subscribe();
-    let (reader, mut writer) = tokio::io::split(stream);
     let mut lines = BufReader::new(reader).lines();
     loop {
         let response = tokio::select! {
@@ -123,7 +130,7 @@ async fn serve(host: Arc<Host>, stream: Stream) {
             return;
         };
         line.push(b'\n');
-        if writer.write_all(&line).await.is_err() {
+        if writer.write_all(&line).await.is_err() || writer.flush().await.is_err() {
             return;
         }
     }

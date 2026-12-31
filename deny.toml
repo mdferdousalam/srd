@@ -2,10 +2,12 @@
 [licenses]
 private = { ignore = true }
 allow = [
+  "0BSD",
   "Apache-2.0",
   "Apache-2.0 WITH LLVM-exception",
   "BSD-2-Clause",
   "BSD-3-Clause",
+  "BSL-1.0", # Boost, not the Business Source License
   "ISC",
   "MIT",
   "Unicode-3.0",

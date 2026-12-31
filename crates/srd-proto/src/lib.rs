@@ -5,6 +5,7 @@
 pub mod bytes;
 pub mod identity;
 pub mod pairing;
+pub mod peer;
 pub mod server;
 pub mod session;
 

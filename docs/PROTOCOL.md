@@ -71,46 +71,45 @@ DTLS still has to match the fingerprint.
 
 | Channel | Delivery | Carries |
 | --- | --- | --- |
-| video, audio | RTP | H.264, Opus |
-| `control` | reliable, ordered | Hello, permissions, displays, quality, ping |
+| video | RTP | H.264 |
+| `control` | reliable, ordered | Greeting, ping, displays, management |
 | `input` | reliable, ordered | Keys, buttons, scroll, text |
 | `pointer` | unordered, no retransmit | Pointer movement |
-| `clipboard` | reliable, ordered | Text |
-| `manage` | reliable, ordered | Stats, power, processes, apps, volume, wake |
-| `term` | reliable, ordered | Terminal |
-| `file` | reliable, ordered, **second connection** | Files |
+| `clipboard` | reliable, ordered | Text up to 48 KiB, both ways |
 
-The second connection is negotiated over `control`.
+The controller creates the channels. It greets first with `hello`, and the host ignores
+everything else until then. Before closing, the host sends `goodbye {reason}`.
+
+Planned: Opus audio, `term` for the terminal, and `file` on a second connection.
 
 ## Input rules
 
 - Keys are sent as physical USB HID codes with press or release. The host's own layout
   decides the character. Phone keyboards send `text` instead.
 - Shortcut mapping (such as Cmd to Ctrl) happens in the controller and can be disabled.
-- Positions are `display_id` plus x and y from 0 to 65535, so resolution changes do not
+- Positions run from 0 to 65535 across the selected display, so resolution changes do not
   matter.
 - Pointer moves have a sequence number; older ones are dropped. Button messages include
   the position, so a lost move cannot misplace a click.
 - On disconnect, or after 3 seconds without a ping, the host releases all held keys and
-  buttons.
+  buttons. After 20 seconds it ends the session.
 
 ## Management
 
-Requests have an `id`; replies repeat it.
+A `request` has an `id`; its `response` repeats it.
 
-| Request | Permission |
+| Action | Permission |
 | --- | --- |
-| `stats.subscribe {interval_ms}` | view |
-| `power {lock, sleep, restart, shutdown}` | power |
-| `wake {mac}` | power |
-| `process.list` | view |
-| `process.kill {pid, start_time}` | control |
-| `app.launch {app_id}`, `volume.set` | control |
+| `stats`, `processes` | view |
+| `kill {pid, start_time}` | control |
+| `power {lock, sleep, restart, shut_down}` | power |
 
-`start_time` prevents killing a different process that reused the PID. `app_id` comes
-from a list the host supplies; it is never a command line.
+`start_time` prevents killing a different process that reused the PID. A session without a
+video track starts no capture, so management alone costs almost nothing.
 
-## Files
+Planned: Wake-on-LAN, launching apps from a list the host supplies, and volume.
+
+## Files (planned)
 
 `file.open {path, size, sha256}` → `file.accept {offset}` → chunks → `file.done`.
 

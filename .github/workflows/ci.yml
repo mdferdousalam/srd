@@ -18,6 +18,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Install screen, input and clipboard libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libclang-dev libpipewire-0.3-dev \
+            libdbus-1-dev libxcb1-dev libxrandr-dev libwayland-dev libegl-dev libgbm-dev libxkbcommon-dev
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
         if: runner.os == 'Linux'

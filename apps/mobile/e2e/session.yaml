@@ -1,0 +1,29 @@
+# The simulator reaches the host directly. The Android emulator cannot, so it skips this.
+appId: io.github.mdferdousalam.srd
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Desk, Online"
+    timeout: 20000
+- tapOn: "Desk, Online"
+- extendedWaitUntil:
+    visible: "Memory.*"
+    timeout: 20000
+- takeScreenshot: ${SHOTS}/mobile-computer
+- tapOn: "Restart"
+- tapOn: "Restart"
+- assertVisible: "disabled in test mode"
+- tapOn: "Connect to screen"
+- extendedWaitUntil:
+    visible: "Keyboard"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "screen"
+- tapOn: "Keyboard"
+- inputText: "hi"
+- tapOn: "Esc"
+- takeScreenshot: ${SHOTS}/mobile-remote
+- tapOn: "Close"
+- assertVisible: "Your computers"

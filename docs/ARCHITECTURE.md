@@ -41,7 +41,11 @@ impossible, coturn relays packets it cannot decrypt.
 `srd-host` currently does both jobs in one program that runs as the logged-in user. The
 split below arrives with start-at-boot in Phase 5. Until then, access ends at logout.
 
-Device keys are in a file only that user can read, not yet in the system keystore.
+The host's device key is in a file only that user can read, not yet in the system keystore.
+
+The desktop app contains `srd-host` and runs it as `srd-host app`, controlled over standard
+input and output. The host stops when the app stops, so it cannot run without its tray icon
+and banner. Started from the command line, it shows a system notification instead.
 
 ### Why the host will be two processes
 

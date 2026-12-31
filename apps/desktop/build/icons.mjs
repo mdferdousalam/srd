@@ -1,5 +1,5 @@
 /** Makes the PNG icons from the SVG files. Run: node build/icons.mjs */
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import electron from "electron";
@@ -13,6 +13,8 @@ const app = await _electron.launch({
 const page = await app.firstWindow();
 for (const [source, target, size] of [
   ["icon", "build/icon.png", 1024],
+  ["mobile", "../mobile/assets/icon.png", 1024],
+  ["android", "../mobile/assets/android-foreground.png", 1024],
   ["tray", "resources/tray.png", 16],
   ["tray", "resources/tray@2x.png", 32],
   ["tray-active", "resources/tray-active.png", 16],
@@ -30,6 +32,6 @@ for (const [source, target, size] of [
     },
     [svg, size],
   );
-  (await import("node:fs")).writeFileSync(join(here, "..", target), Buffer.from(png, "base64"));
+  writeFileSync(join(here, "..", target), Buffer.from(png, "base64"));
 }
 await app.close();

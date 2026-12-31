@@ -47,8 +47,10 @@ a label such as `srd-offer-v1`, so one kind of message can never pass as another
    secret, and an enrolment token. All expire after 2 minutes and work once.
 2. The controller scans it and sends its public key, name, and an HMAC-SHA-256, keyed
    with the secret, over both public keys.
-3. The host verifies it, then asks the person at the host to confirm the name and
-   choose permissions.
+3. The host verifies it. Both devices show six digits made from both public keys, and
+   the person at the host confirms that they match and chooses permissions. A second
+   device using the same link cancels the pairing. No session may run meanwhile, since a
+   viewer could read the QR code.
 4. The host replies with its own HMAC over the same data plus the granted permissions.
    Both sides store each other's key.
 

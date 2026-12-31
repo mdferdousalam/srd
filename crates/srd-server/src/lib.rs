@@ -184,6 +184,11 @@ async fn run(
                 }
             }
             _ = ping.tick() => {
+                // `srd-server remove` may have run meanwhile.
+                if !app.store.is_registered(device).unwrap_or(true) {
+                    let _ = send(socket, &error(ErrorCode::EnrolmentRequired, None)).await;
+                    return;
+                }
                 if last_heard.elapsed() > IDLE_TIMEOUT
                     || socket.send(Message::Ping(Vec::new().into())).await.is_err()
                 {
@@ -210,8 +215,13 @@ fn handle(
                 return Some(error(ErrorCode::RateLimited, None));
             }
             app.store
-                .create_token(unix_now(), LINK_LIFETIME_SECS)
-                .map(|token| Some(FromServer::EnrolToken { token }))
+                .invite(device, unix_now(), LINK_LIFETIME_SECS)
+                .map(|token| {
+                    Some(match token {
+                        Some(token) => FromServer::EnrolToken { token },
+                        None => error(ErrorCode::EnrolmentRequired, None),
+                    })
+                })
         }
         ToServer::GetIceServers => Ok(Some(FromServer::IceServers {
             ice_servers: app.ice_servers(device),

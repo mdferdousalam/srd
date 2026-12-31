@@ -6,6 +6,8 @@ use tokio::net::TcpListener;
 
 const USAGE: &str = "usage: srd-server            run the server
        srd-server enrol     print a token that lets one new device register (24 hours)
+       srd-server devices   list registered devices and when they last connected
+       srd-server remove ID forget a device, such as a stolen phone (ID may be shortened)
 
 environment:
   SRD_SERVER_NAME   name devices connect to, such as srd.example.com (required to run)
@@ -26,6 +28,8 @@ async fn main() -> ExitCode {
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => run().await,
         ["enrol"] => enrol(),
+        ["devices"] => devices(),
+        ["remove", id] => remove(id),
         _ => Err(USAGE.into()),
     };
     match result {
@@ -60,6 +64,27 @@ fn enrol() -> Result<(), String> {
         .create_token(unix_now(), 24 * 3600)
         .map_err(|e| e.to_string())?;
     println!("{token}");
+    Ok(())
+}
+
+fn devices() -> Result<(), String> {
+    for (id, last_seen, can_invite) in store()?.devices().map_err(|e| e.to_string())? {
+        let kind = if can_invite { "computer" } else { "controller" };
+        let days = unix_now().saturating_sub(last_seen) / 86_400;
+        println!("{id}  {kind:<10}  last login {days} days ago");
+    }
+    Ok(())
+}
+
+fn remove(prefix: &str) -> Result<(), String> {
+    let store = store()?;
+    let all = store.devices().map_err(|e| e.to_string())?;
+    let mut matching = all.iter().filter(|d| d.0.to_string().starts_with(prefix));
+    let (Some((id, ..)), None) = (matching.next(), matching.next()) else {
+        return Err("the ID must match exactly one device; see: srd-server devices".into());
+    };
+    store.remove(*id).map_err(|e| e.to_string())?;
+    println!("Removed {id}. If it is connected, it is cut off within a minute.");
     Ok(())
 }
 

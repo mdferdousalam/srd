@@ -45,7 +45,9 @@ test(
 
     const dialog = here.getByRole("dialog");
     await dialog.waitFor();
-    await sharer.picture("decide");
+    const code = (await dialog.getByText(/^\d{3} \d{3}$/).textContent())!;
+  await there.getByText(code).waitFor();
+  await sharer.picture("decide");
     await dialog.getByLabel("Use mouse and keyboard").uncheck();
     await dialog.getByRole("button", { name: "Allow" }).click();
     await here.getByText(/^Paired with/).waitFor();

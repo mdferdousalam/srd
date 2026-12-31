@@ -38,9 +38,12 @@ services:
       - --max-port=49400
       - --no-cli
       - --no-multicast-peers
+      # Video needs UDP only. This keeps devices from opening TCP connections from here.
+      - --no-tcp-relay
       - --user-quota=12
       - --total-quota=200
       # Never relay into private networks, including this server's own.
+      - --denied-peer-ip=${SRD_PUBLIC_IP}
       - --denied-peer-ip=0.0.0.0-0.255.255.255
       - --denied-peer-ip=10.0.0.0-10.255.255.255
       - --denied-peer-ip=100.64.0.0-100.127.255.255

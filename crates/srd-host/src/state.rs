@@ -1,6 +1,6 @@
 //! The host's identity and its list of paired controllers.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use srd_proto::bytes::Bytes;
 use srd_proto::identity::{DeviceId, Peer, SoftwareKey};
 use srd_proto::pairing::Permissions;
+
+/// The log starts over at this size and keeps one older file.
+const MAX_LOG: u64 = 5_000_000;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
@@ -29,6 +32,7 @@ pub struct State {
     pub key: SoftwareKey,
     pub settings: Settings,
     paired: Mutex<BTreeMap<String, Paired>>,
+    removed: Mutex<BTreeSet<String>>,
 }
 
 impl State {
@@ -55,11 +59,17 @@ impl State {
             Err(e) if e.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
             Err(e) => return Err(e),
         };
+        let removed = match fs::read(dir.join("removed.json")) {
+            Ok(b) => serde_json::from_slice(&b)?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => BTreeSet::new(),
+            Err(e) => return Err(e),
+        };
         Ok(Self {
             dir: dir.to_owned(),
             key: SoftwareKey::from_secret(&key).map_err(|_| invalid("the key file is damaged"))?,
             settings: serde_json::from_slice(&fs::read(dir.join("settings.json"))?)?,
             paired: Mutex::new(paired),
+            removed: Mutex::new(removed),
         })
     }
 
@@ -78,13 +88,38 @@ impl State {
     pub fn save_paired(&self, id: DeviceId, paired: Paired) -> io::Result<()> {
         self.change(|all| {
             all.insert(id.to_string(), paired);
-        })
+        })?;
+        self.set_removed(id, false)
     }
 
     pub fn remove(&self, id: DeviceId) -> io::Result<()> {
         self.change(|all| {
             all.remove(&id.to_string());
-        })
+        })?;
+        self.set_removed(id, true)
+    }
+
+    /// Devices the server must forget too, even if it was offline at the time.
+    pub fn removed(&self) -> Vec<DeviceId> {
+        let removed = self.removed.lock().unwrap();
+        removed.iter().filter_map(|id| Bytes::parse(id)).collect()
+    }
+
+    fn set_removed(&self, id: DeviceId, on: bool) -> io::Result<()> {
+        let mut removed = self.removed.lock().unwrap();
+        let id = id.to_string();
+        let changed = if on {
+            removed.insert(id)
+        } else {
+            removed.remove(&id)
+        };
+        if changed {
+            write_private(
+                &self.dir.join("removed.json"),
+                &serde_json::to_vec(&*removed)?,
+            )?;
+        }
+        Ok(())
     }
 
     fn change(&self, f: impl FnOnce(&mut BTreeMap<String, Paired>)) -> io::Result<()> {
@@ -107,10 +142,14 @@ impl State {
             "device": device.map(|d| d.to_string()),
             "detail": detail,
         });
+        let path = self.dir.join("audit.log");
+        if fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG) {
+            let _ = fs::rename(&path, self.dir.join("audit.old.log"));
+        }
         let result = options()
             .append(true)
             .create(true)
-            .open(self.dir.join("audit.log"))
+            .open(path)
             .and_then(|mut f| writeln!(f, "{line}"));
         if let Err(e) = result {
             tracing::error!("cannot write the audit log: {e}");

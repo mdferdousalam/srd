@@ -308,3 +308,4 @@ dialog h2 {
 .manage td button {
   padding: 2px 8px;
 }
+.code { font: 600 28px ui-monospace, monospace; letter-spacing: 2px; margin: 8px 0; }

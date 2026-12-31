@@ -158,6 +158,9 @@ async fn run(dir: &Path, source: Source) -> Result<(), AnyError> {
                 }
                 HostEvent::SessionEnded { name } => println!("○ {name} disconnected"),
                 HostEvent::PairRequested { .. } => {}
+                HostEvent::PairCancelled { .. } => {
+                    println!("Pairing stopped: two devices used the same link.");
+                }
             }
         }
     });
@@ -245,16 +248,20 @@ async fn pair(dir: &Path, preset: Option<Permissions>) -> Result<(), AnyError> {
 
     let wait = async {
         loop {
-            if let Response::Event(HostEvent::PairRequested { name }) = client.next().await? {
-                return Ok::<_, AnyError>(name);
+            match client.next().await? {
+                Response::Event(HostEvent::PairRequested { name, code }) => {
+                    return Ok::<_, AnyError>((name, code));
+                }
+                _ => continue,
             }
         }
     };
-    let name = tokio::time::timeout(Duration::from_secs(120), wait)
+    let (name, code) = tokio::time::timeout(Duration::from_secs(120), wait)
         .await
         .map_err(|_| "the link expired")??;
 
     println!("\n\"{name}\" wants to connect.");
+    println!("Continue only if that device shows this code: {code}");
     let permissions = match preset {
         Some(p) => p,
         None => {

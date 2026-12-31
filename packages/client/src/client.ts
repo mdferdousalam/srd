@@ -1,5 +1,5 @@
 import type { Permissions, Signal } from "@srd/protocol";
-import { deviceId, Identity, pairRequest, parseLink, verifyAccept } from "./crypto.ts";
+import { deviceId, Identity, pairingCode, pairRequest, parseLink, verifyAccept } from "./crypto.ts";
 import { Emitter } from "./emitter.ts";
 import { ServerConnection } from "./server.ts";
 import { Session } from "./session.ts";
@@ -71,6 +71,15 @@ export class Client extends Emitter<{ change: void }> {
       changed();
     });
     return connection;
+  }
+
+  /** The code that the other computer must show too. Empty if the link is wrong. */
+  codeFor(text: string): string {
+    try {
+      return pairingCode(parseLink(text).hostKey, this.me.publicKey);
+    } catch {
+      return "";
+    }
   }
 
   /** Waits for the person at the other computer to agree. */

@@ -15,6 +15,8 @@ pub mod channel {
 }
 
 /// Largest clipboard text that is synchronised. Bigger text is skipped.
+/// Largest text in one input event, so that stopping a session is immediate.
+pub const MAX_TEXT: usize = 1024;
 pub const MAX_CLIPBOARD: usize = 48 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -93,7 +95,7 @@ pub enum InputEvent {
         usage: u16,
         down: bool,
     },
-    /// Text from an on-screen keyboard.
+    /// Text from an on-screen keyboard, up to `MAX_TEXT` bytes.
     Text {
         text: String,
     },

@@ -65,7 +65,7 @@ impl SoftwareKey {
 
 impl Identity for SoftwareKey {
     fn public_key(&self) -> PublicKey {
-        let point = self.0.verifying_key().to_encoded_point(false);
+        let point = self.0.verifying_key().to_sec1_point(false);
         Bytes(
             point
                 .as_bytes()

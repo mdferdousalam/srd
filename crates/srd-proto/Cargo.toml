@@ -11,10 +11,10 @@ publish.workspace = true
 [dependencies]
 base64.workspace = true
 getrandom.workspace = true
-hmac = "0.12"
-p256 = { version = "0.13", features = ["ecdsa"] }
+hmac = "0.13"
+p256 = { version = "0.14", features = ["ecdsa"] }
 serde.workspace = true
-sha2 = "0.10"
+sha2 = "0.11"
 subtle = "2"
 thiserror.workspace = true
 ts-rs = "11"

@@ -1,7 +1,7 @@
 //! Pairing: the host shows a link (usually as a QR code), the controller proves it
 //! has seen it, and a person at the host confirms.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;

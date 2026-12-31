@@ -11,10 +11,12 @@ Each phase ends with something that runs on real devices, and stops for approval
 
 Code from this phase may be thrown away.
 
-- [ ] Capture → VideoToolbox → str0m → viewer on a second device
-- [ ] Relay through coturn works
-- [ ] Measured: latency, frame rate, CPU at 1080p
-- [ ] Decision recorded: str0m or libwebrtc
+- [x] Synthetic source → VideoToolbox → str0m → Chrome on the same Mac
+- [ ] Real screen capture (needs macOS permission)
+- [ ] Viewer on a second device over the network
+- [x] Relay through coturn works
+- [x] Measured on one Mac: latency, frame rate, CPU at 1080p ([results](PHASE-0.md))
+- [x] Decision recorded: str0m
 
 **Done when:** 1080p at 30 fps or better and under 80 ms on LAN, or a written reason
 and a changed plan.
